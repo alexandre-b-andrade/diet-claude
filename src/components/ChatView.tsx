@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import Markdown from "react-markdown";
-import { Check, GripHorizontal, Loader2, Paperclip, Send, Square, X } from "lucide-react";
+import { Check, GripHorizontal, Loader2, Mic, MicOff, Paperclip, Send, Square, X } from "lucide-react";
+import { useSpeech } from "../hooks/useSpeech";
 import { fileToAttachment, type Attachment } from "../lib/attachments";
 import type { ChatMessage } from "../lib/db";
 import type { StreamingState } from "../hooks/useCoachChat";
@@ -39,7 +40,26 @@ export default function ChatView({ messages, streaming, error, onSend, onStop, p
   const fileRef = useRef<HTMLInputElement>(null);
   const textRef = useRef<HTMLTextAreaElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
-  const { t } = useT();
+  const { t, lang } = useT();
+
+  // Ditado por voz: o texto reconhecido entra no campo; o usuário revisa e envia.
+  const baseRef = useRef("");
+  const speech = useSpeech({
+    lang: lang === "en" ? "en-US" : "pt-BR",
+    onTranscript: (finalText, interim) => {
+      const sep = baseRef.current && !baseRef.current.endsWith(" ") ? " " : "";
+      setDraft(`${baseRef.current}${sep}${finalText}${interim ? (finalText ? " " : "") + interim : ""}`);
+    },
+  });
+  function toggleMic() {
+    if (speech.listening) {
+      speech.stop();
+    } else {
+      baseRef.current = draft.trim();
+      speech.start();
+      setTimeout(() => textRef.current?.focus(), 0);
+    }
+  }
 
   // Altura máxima do campo (ajustável pelo divisor) e se o usuário fixou uma altura por arrasto.
   const [composerMax, setComposerMax] = useState<number>(loadComposerMax);
@@ -90,6 +110,7 @@ export default function ChatView({ messages, streaming, error, onSend, onStop, p
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (streaming) return;
+    if (speech.listening) speech.stop();
     const text = draft;
     const files = attachments;
     setDraft("");
@@ -187,6 +208,14 @@ export default function ChatView({ messages, streaming, error, onSend, onStop, p
               {streaming.text ? t("chat.writing") : t("chat.thinking")}
             </p>
           )}
+          {speech.listening && (
+            <p className="flex items-center gap-2 text-xs text-red-600">
+              <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-red-600" /> {t("chat.listening")}
+            </p>
+          )}
+          {speech.error && (
+            <p className="text-xs text-red-600">{speech.error === "not-allowed" || speech.error === "service-not-allowed" ? t("chat.micDenied") : speech.error === "unsupported" ? t("chat.micUnsupported") : t("chat.micError", { e: speech.error })}</p>
+          )}
           {(attachments.length > 0 || attachError) && (
             <div className="flex flex-wrap gap-2">
               {attachments.map((a, i) => (
@@ -234,6 +263,17 @@ export default function ChatView({ messages, streaming, error, onSend, onStop, p
               placeholder={streaming ? t("chat.wait") : (placeholder ?? "Escreva aqui…")}
               className="flex-1 resize-none overflow-y-auto rounded-2xl border border-stone-300 px-4 py-2.5 text-sm leading-relaxed outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-100 disabled:bg-stone-50 disabled:text-stone-400"
             />
+            {speech.supported && !streaming && (
+              <button
+                type="button"
+                onClick={toggleMic}
+                className={`rounded-full p-3 ${speech.listening ? "bg-red-600 text-white animate-pulse" : "text-stone-500 hover:bg-stone-100"}`}
+                aria-label={speech.listening ? t("chat.micStop") : t("chat.mic")}
+                aria-pressed={speech.listening}
+              >
+                {speech.listening ? <MicOff size={18} /> : <Mic size={18} />}
+              </button>
+            )}
             {streaming ? (
               <button type="button" onClick={onStop} className="rounded-full bg-stone-800 p-3 text-white" aria-label={t("chat.stop")}>
                 <Square size={18} />
