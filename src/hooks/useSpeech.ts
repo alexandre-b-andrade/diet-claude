@@ -15,7 +15,8 @@ interface SpeechRecognitionLike extends EventTarget {
 
 function getCtor(): (new () => SpeechRecognitionLike) | null {
   const w = window as unknown as { SpeechRecognition?: new () => SpeechRecognitionLike; webkitSpeechRecognition?: new () => SpeechRecognitionLike };
-  return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
+  // Prefere o nome com prefixo: no Chrome são o mesmo objeto; no Safari só o prefixado existe.
+  return w.webkitSpeechRecognition ?? w.SpeechRecognition ?? null;
 }
 
 export const speechSupported = typeof window !== "undefined" && getCtor() !== null;
