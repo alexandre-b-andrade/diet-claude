@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
-import Markdown from "react-markdown";
+import Md from "./Md";
 import { Check, GripHorizontal, Loader2, Mic, MicOff, Paperclip, Send, Square, X } from "lucide-react";
 import { useSpeech } from "../hooks/useSpeech";
 import { fileToAttachment, type Attachment } from "../lib/attachments";
@@ -303,8 +303,8 @@ function Bubble({ msg, live = false, highlighted = false, hit = false, term }: {
   return (
     <div className={`flex ${mine ? "justify-end" : "justify-start"}`} data-mid={msg.id} data-hit={hit || undefined}>
       <div
-        className={`max-w-[85%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${
-          mine ? "bg-brand-700 text-white" : "border border-stone-200 bg-white text-stone-900"
+        className={`rounded-2xl py-2.5 text-sm leading-relaxed ${
+          mine ? "max-w-[85%] bg-brand-700 px-4 text-white" : "w-full min-w-0 border border-stone-200 bg-white px-3 text-stone-900"
         } ${ring}`}
       >
         {mine ? (
@@ -326,7 +326,7 @@ function Bubble({ msg, live = false, highlighted = false, hit = false, term }: {
               </ul>
             ) : null}
             <div className="md">
-              <Markdown>{msg.content}</Markdown>
+              <Md>{msg.content}</Md>
             </div>
             {live && !msg.content.trim() && (
               <span className="flex items-center gap-2 text-xs text-stone-500">

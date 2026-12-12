@@ -1,6 +1,6 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { useNavigate } from "react-router-dom";
-import Markdown from "react-markdown";
+import Md from "./Md";
 import { CalendarCheck } from "lucide-react";
 import { Button, Card } from "./ui";
 import { db, getCombinadosAtivos } from "../lib/db";
@@ -56,11 +56,11 @@ export default function WeeklyReviewCard() {
             Semana de {formatDateKey(mostrar.semanaInicio, { day: "2-digit", month: "short" })} a {formatDateKey(mostrar.semanaFim, { day: "2-digit", month: "short" })}
           </summary>
           <div className="md mt-2 text-sm">
-            <Markdown>{mostrar.resumo}</Markdown>
+            <Md>{mostrar.resumo}</Md>
             {mostrar.ajustes && (
               <>
                 <h3>Ajustes para a próxima semana</h3>
-                <Markdown>{mostrar.ajustes}</Markdown>
+                <Md>{mostrar.ajustes}</Md>
               </>
             )}
           </div>

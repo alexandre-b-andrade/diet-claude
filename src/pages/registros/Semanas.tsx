@@ -1,5 +1,5 @@
 import { useLiveQuery } from "dexie-react-hooks";
-import Markdown from "react-markdown";
+import Md from "../../components/Md";
 import { Trash2 } from "lucide-react";
 import { Card } from "../../components/ui";
 import { db } from "../../lib/db";
@@ -27,11 +27,11 @@ export default function Semanas() {
             </button>
           </div>
           <div className="md mt-2 text-sm">
-            <Markdown>{r.resumo}</Markdown>
+            <Md>{r.resumo}</Md>
             {r.ajustes && (
               <>
                 <h3>Ajustes</h3>
-                <Markdown>{r.ajustes}</Markdown>
+                <Md>{r.ajustes}</Md>
               </>
             )}
           </div>
