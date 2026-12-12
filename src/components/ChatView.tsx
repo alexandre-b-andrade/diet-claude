@@ -25,6 +25,35 @@ interface Props {
 }
 
 const MIN_H = 44;
+
+let measureCanvas: HTMLCanvasElement | null = null;
+
+/** Altura para o placeholder caber inteiro na largura atual do campo (mínimo de uma linha). */
+function placeholderHeight(el: HTMLTextAreaElement): number {
+  const text = el.placeholder;
+  if (!text) return MIN_H;
+  const cs = getComputedStyle(el);
+  const padX = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + parseFloat(cs.borderLeftWidth) + parseFloat(cs.borderRightWidth);
+  const padY = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) + parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth);
+  const width = el.clientWidth - (parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight)) || el.getBoundingClientRect().width - padX;
+  const lineH = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.6;
+  measureCanvas ??= document.createElement("canvas");
+  const ctx = measureCanvas.getContext("2d");
+  if (!ctx || width <= 0) return MIN_H;
+  ctx.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+  // Quebra por palavras, como o navegador faz.
+  let lines = 1;
+  let cur = 0;
+  const space = ctx.measureText(" ").width;
+  for (const w of text.split(/\s+/)) {
+    const ww = ctx.measureText(w).width;
+    if (cur > 0 && cur + space + ww > width) {
+      lines++;
+      cur = ww;
+    } else cur += (cur > 0 ? space : 0) + ww;
+  }
+  return Math.max(MIN_H, Math.ceil(lines * lineH + padY));
+}
 const COMPOSER_KEY = "dietcoach.composerMax";
 
 function loadComposerMax(): number {
@@ -71,16 +100,16 @@ export default function ChatView({ messages, streaming, error, onSend, onStop, p
     (el: HTMLTextAreaElement | null, reset = false) => {
       if (!el) return;
       if (reset) {
-        el.style.height = `${MIN_H}px`;
+        el.style.height = `${placeholderHeight(el)}px`;
         return;
       }
       if (pinnedHeight) {
         el.style.height = `${pinnedHeight}px`;
         return;
       }
-      // Vazio: altura mínima fixa (o placeholder pode quebrar linha e inflar o scrollHeight).
+      // Vazio: altura suficiente para mostrar o texto de ajuda inteiro.
       if (!el.value) {
-        el.style.height = `${MIN_H}px`;
+        el.style.height = `${placeholderHeight(el)}px`;
         return;
       }
       el.style.height = "auto";
@@ -90,7 +119,20 @@ export default function ChatView({ messages, streaming, error, onSend, onStop, p
     [composerMax, pinnedHeight],
   );
 
-  useEffect(() => fit(textRef.current), [draft, fit]);
+  useEffect(() => fit(textRef.current), [draft, fit, streaming, placeholder]);
+  useEffect(() => {
+    const el = textRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    let lastW = el.clientWidth;
+    const ro = new ResizeObserver(() => {
+      if (el.clientWidth !== lastW) {
+        lastW = el.clientWidth;
+        fit(el);
+      }
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [fit]);
 
   // Rolagem: até a mensagem destacada quando houver; senão, para o fim.
   useEffect(() => {
@@ -258,7 +300,7 @@ export default function ChatView({ messages, streaming, error, onSend, onStop, p
                 }
               }}
               rows={1}
-              style={{ height: MIN_H }}
+              style={{ minHeight: MIN_H }}
               disabled={Boolean(streaming)}
               placeholder={streaming ? t("chat.wait") : (placeholder ?? "Escreva aqui…")}
               className="flex-1 resize-none overflow-y-auto rounded-2xl border border-stone-300 px-4 py-2.5 text-sm leading-relaxed outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-100 disabled:bg-stone-50 disabled:text-stone-400"
