@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useNavigate } from "react-router-dom";
-import Markdown from "react-markdown";
+import Md from "../../components/Md";
 import { FileText, Trash2, Upload } from "lucide-react";
 import { Button, Card } from "../../components/ui";
 import { fileToAttachment } from "../../lib/attachments";
@@ -77,7 +77,7 @@ export default function Documentos() {
                 {open === d.id && (
                   <div className="mt-2 rounded-xl bg-stone-50 p-3">
                     <div className="md text-sm">
-                      <Markdown>{d.resumo}</Markdown>
+                      <Md>{d.resumo}</Md>
                     </div>
                     <div className="mt-2 flex justify-end">
                       <button onClick={() => confirm(`Remover "${d.titulo}"?`) && db.documents.delete(d.id!)} className="flex items-center gap-1 text-xs text-red-600">
