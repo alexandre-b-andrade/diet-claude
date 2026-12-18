@@ -38,18 +38,20 @@ export default function WeeklyReviewCard() {
   const mostrar = ultimo ?? review;
 
   const fmt = (d: string) => formatDateKey(d, { day: "2-digit", month: "short" });
-  const resumoLinha = pendente
-    ? `Semana de ${fmt(inicio)} a ${fmt(fim)} sem fechamento`
-    : mostrar
-      ? `Semana de ${fmt(mostrar.semanaInicio)} a ${fmt(mostrar.semanaFim)}`
-      : "Nenhum fechamento ainda";
+  // Intervalo curto para caber numa linha: "07–13 dez." ou "30 nov.–06 dez."
+  const curto = (a: string, b: string) => {
+    const [da, db] = [formatDateKey(a, { day: "2-digit" }), formatDateKey(b, { day: "2-digit" })];
+    const [ma, mb] = [formatDateKey(a, { month: "short" }), formatDateKey(b, { month: "short" })];
+    return ma === mb ? `${da}–${db} ${mb}` : `${da} ${ma}–${db} ${mb}`;
+  };
+  const resumoLinha = pendente ? `${curto(inicio, fim)} pendente` : mostrar ? curto(mostrar.semanaInicio, mostrar.semanaFim) : "nenhum ainda";
 
   return (
     <Card>
       {/* Recolhido por padrão na tela Hoje; o conteúdo abre ao tocar no cabeçalho. */}
       <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="flex w-full items-center gap-2 text-left">
         {open ? <ChevronDown size={16} className="shrink-0 text-stone-500" /> : <ChevronRight size={16} className="shrink-0 text-stone-500" />}
-        <span className="text-sm font-semibold text-stone-700">Fechamento semanal</span>
+        <span className="shrink-0 whitespace-nowrap text-sm font-semibold text-stone-700">Fechamento semanal</span>
         <span className="ml-auto truncate text-xs text-stone-500">{resumoLinha}</span>
         {pendente && <span className="h-2 w-2 shrink-0 rounded-full bg-brand-600" aria-label="pendente" />}
       </button>
