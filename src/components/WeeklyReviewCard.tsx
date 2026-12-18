@@ -1,7 +1,8 @@
+import { useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useNavigate } from "react-router-dom";
 import Md from "./Md";
-import { CalendarCheck } from "lucide-react";
+import { CalendarCheck, ChevronDown, ChevronRight } from "lucide-react";
 import { Button, Card } from "./ui";
 import { db, getCombinadosAtivos } from "../lib/db";
 import { formatDateKey, todayKey } from "../lib/dates";
@@ -10,6 +11,7 @@ import { metricasEmTexto, metricasSemana, semanaAnterior } from "../lib/weekly";
 
 export default function WeeklyReviewCard() {
   const navigate = useNavigate();
+  const [open, setOpen] = useState(false);
   const hoje = todayKey();
   const { inicio, fim } = semanaAnterior(hoje);
   const review = useLiveQuery(() => db.reviews.where("semanaInicio").equals(inicio).first(), [inicio]);
@@ -35,38 +37,52 @@ export default function WeeklyReviewCard() {
   const pendente = review === null || review === undefined ? (temDados ?? 0) > 0 && review === undefined : false;
   const mostrar = ultimo ?? review;
 
+  const fmt = (d: string) => formatDateKey(d, { day: "2-digit", month: "short" });
+  const resumoLinha = pendente
+    ? `Semana de ${fmt(inicio)} a ${fmt(fim)} sem fechamento`
+    : mostrar
+      ? `Semana de ${fmt(mostrar.semanaInicio)} a ${fmt(mostrar.semanaFim)}`
+      : "Nenhum fechamento ainda";
+
   return (
-    <Card title="Fechamento semanal">
-      {pendente && !review && (
-        <div className="mb-3 flex items-start gap-3 rounded-xl bg-brand-50 p-3">
-          <CalendarCheck className="mt-0.5 shrink-0 text-brand-700" size={18} />
-          <div className="flex-1 text-sm">
-            <p className="font-medium text-stone-800">
-              Semana de {formatDateKey(inicio, { day: "2-digit", month: "short" })} a {formatDateKey(fim, { day: "2-digit", month: "short" })} ainda sem fechamento.
-            </p>
-            <Button className="mt-2" onClick={fechar}>
-              Fazer fechamento com o coach
-            </Button>
-          </div>
+    <Card>
+      {/* Recolhido por padrão na tela Hoje; o conteúdo abre ao tocar no cabeçalho. */}
+      <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="flex w-full items-center gap-2 text-left">
+        {open ? <ChevronDown size={16} className="shrink-0 text-stone-500" /> : <ChevronRight size={16} className="shrink-0 text-stone-500" />}
+        <span className="text-sm font-semibold text-stone-700">Fechamento semanal</span>
+        <span className="ml-auto truncate text-xs text-stone-500">{resumoLinha}</span>
+        {pendente && <span className="h-2 w-2 shrink-0 rounded-full bg-brand-600" aria-label="pendente" />}
+      </button>
+      {open && (
+        <div className="mt-3">
+          {pendente && !review && (
+            <div className="mb-3 flex items-start gap-3 rounded-xl bg-brand-50 p-3">
+              <CalendarCheck className="mt-0.5 shrink-0 text-brand-700" size={18} />
+              <div className="flex-1 text-sm">
+                <p className="font-medium text-stone-800">
+                  Semana de {fmt(inicio)} a {fmt(fim)} ainda sem fechamento.
+                </p>
+                <Button className="mt-2" onClick={fechar}>
+                  Fazer fechamento com o coach
+                </Button>
+              </div>
+            </div>
+          )}
+          {mostrar ? (
+            <div className="md text-sm">
+              {pendente && <p className="font-medium">Último fechamento: semana de {fmt(mostrar.semanaInicio)} a {fmt(mostrar.semanaFim)}</p>}
+              <Md>{mostrar.resumo}</Md>
+              {mostrar.ajustes && (
+                <>
+                  <h3>Ajustes para a próxima semana</h3>
+                  <Md>{mostrar.ajustes}</Md>
+                </>
+              )}
+            </div>
+          ) : (
+            !pendente && <p className="text-sm text-stone-500">O primeiro fechamento aparece na segunda-feira seguinte à primeira semana com registros.</p>
+          )}
         </div>
-      )}
-      {mostrar ? (
-        <details open={!pendente}>
-          <summary className="cursor-pointer text-sm font-medium">
-            Semana de {formatDateKey(mostrar.semanaInicio, { day: "2-digit", month: "short" })} a {formatDateKey(mostrar.semanaFim, { day: "2-digit", month: "short" })}
-          </summary>
-          <div className="md mt-2 text-sm">
-            <Md>{mostrar.resumo}</Md>
-            {mostrar.ajustes && (
-              <>
-                <h3>Ajustes para a próxima semana</h3>
-                <Md>{mostrar.ajustes}</Md>
-              </>
-            )}
-          </div>
-        </details>
-      ) : (
-        !pendente && <p className="text-sm text-stone-500">O primeiro fechamento aparece na segunda-feira seguinte à primeira semana com registros.</p>
       )}
     </Card>
   );
