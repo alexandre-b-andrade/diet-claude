@@ -38,7 +38,7 @@ export default function Insights() {
       {/* Recolhido por padrão na tela Hoje; abre ao tocar no cabeçalho. */}
       <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="flex w-full items-center gap-2 text-left">
         {open ? <ChevronDown size={16} className="shrink-0 text-stone-500" /> : <ChevronRight size={16} className="shrink-0 text-stone-500" />}
-        <span className="text-sm font-semibold text-stone-700">Insights</span>
+        <span className="shrink-0 whitespace-nowrap text-sm font-semibold text-stone-700">Insights</span>
         <span className="ml-auto truncate text-xs text-stone-500">{resumo}</span>
         {atencao > 0 && <span className="h-2 w-2 shrink-0 rounded-full bg-amber-500" aria-label="atenção" />}
       </button>
