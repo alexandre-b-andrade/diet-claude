@@ -65,13 +65,25 @@ export function updateRun(id: number, s: StreamingState) {
   emit();
 }
 
-export function endRun(id: number, error: string | null = null) {
+type ReplyListener = (id: number, text: string, error: string | null) => void;
+let onReplyAway: ReplyListener | null = null;
+
+/** Registra quem avisa o usuário quando uma resposta termina fora da conversa visível. */
+export function setReplyAwayListener(l: ReplyListener | null) {
+  onReplyAway = l;
+}
+
+export function endRun(id: number, error: string | null = null, text = "") {
   const e = entry(id);
+  const aborted = error === "Resposta interrompida.";
   e.controller = null;
   e.streaming = null;
   e.error = error;
+  // Fora da conversa ou com o app em segundo plano: conta como não vista e avisa.
+  const away = viewing !== id || (typeof document !== "undefined" && document.visibilityState !== "visible");
   e.unseen = viewing !== id;
   emit();
+  if (away && !aborted) onReplyAway?.(id, text, error);
 }
 
 export function setRunError(id: number, error: string | null) {

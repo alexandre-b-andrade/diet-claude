@@ -192,6 +192,27 @@ export default function SettingsPage() {
                 ? `Combinados v${combinados.versao} ${combinados.status === "aprovado" ? "aprovados" : "aguardando aprovação"}.`
                 : "Entrevista inicial ainda não concluída."}
             </p>
+            <label className="mt-3 flex items-start gap-2 text-sm">
+              <input
+                type="checkbox"
+                className="mt-0.5"
+                checked={settings.notifyReplies}
+                onChange={(e) => {
+                  update({ notifyReplies: e.target.checked });
+                  if (e.target.checked && typeof Notification !== "undefined" && Notification.permission === "default") void Notification.requestPermission();
+                }}
+              />
+              <span>
+                Avisar quando a resposta do coach ficar pronta
+                <span className="block text-xs text-stone-500">
+                  {notifPerm === "denied"
+                    ? "Notificações bloqueadas no navegador: o aviso aparece só dentro do app."
+                    : notifPerm === "unsupported"
+                      ? "Este navegador não tem notificações: o aviso aparece só dentro do app."
+                      : "Banner no app e, com o app em segundo plano, notificação no celular."}
+                </span>
+              </span>
+            </label>
             <div className="mt-3 flex items-center gap-2 text-sm">
               <label htmlFor="coffee" className="text-stone-500">
                 Limite de cafés por dia

@@ -20,6 +20,8 @@ export interface Settings {
   coffeeMaxCups: number;
   /** Tom das respostas do coach. */
   coachTone: CoachTone;
+  /** Avisar quando uma resposta do coach ficar pronta fora da conversa. */
+  notifyReplies: boolean;
 }
 
 export type CoachTone = "tecnico" | "direto" | "acolhedor" | "equilibrado";
@@ -51,7 +53,7 @@ export function setAdvanced(v: boolean) {
 const SETTINGS_KEY = "dietcoach.settings";
 const API_KEY = "dietcoach.apiKey";
 
-const DEFAULTS: Settings = { model: DEFAULT_MODEL, rememberKey: true, brlRate: 5.5, monthlyBudgetUsd: 0, reminders: REMINDER_DEFAULTS, usdaEnabled: false, usdaApiKey: "", language: "pt-BR", coffeeMaxCups: 3, coachTone: "tecnico" };
+const DEFAULTS: Settings = { model: DEFAULT_MODEL, rememberKey: true, brlRate: 5.5, monthlyBudgetUsd: 0, reminders: REMINDER_DEFAULTS, usdaEnabled: false, usdaApiKey: "", language: "pt-BR", coffeeMaxCups: 3, coachTone: "tecnico", notifyReplies: true };
 
 const listeners = new Set<() => void>();
 function notify() {
