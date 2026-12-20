@@ -2,6 +2,7 @@ import { NavLink, Outlet } from "react-router-dom";
 import { LayoutDashboard, MessageCircle, NotebookPen, Settings } from "lucide-react";
 import { useT, type Key } from "../i18n";
 import { useCoachActivity } from "../lib/coachRuns";
+import ReplyToast from "./ReplyToast";
 
 const tabs: { to: string; label: Key; icon: typeof LayoutDashboard }[] = [
   { to: "/hoje", label: "nav.today", icon: LayoutDashboard },
@@ -18,6 +19,7 @@ export default function Layout() {
       <main className="flex-1 overflow-hidden">
         <Outlet />
       </main>
+      <ReplyToast />
       <nav className="shrink-0 border-t border-stone-200 bg-white">
         <ul className="mx-auto flex max-w-2xl">
           {tabs.map(({ to, label, icon: Icon }) => (

@@ -48,6 +48,8 @@ export default defineConfig({
         navigateFallback: "index.html",
         // Nunca cachear chamadas à API da Anthropic.
         runtimeCaching: [],
+        // Abre a conversa ao tocar na notificação de resposta pronta.
+        importScripts: ["sw-notify.js"],
       },
     }),
   ],

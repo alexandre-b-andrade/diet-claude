@@ -6,6 +6,7 @@ import { db, type ChatMessage, type Conversation } from "../lib/db";
 import { estimateCostUsd } from "../lib/pricing";
 import { summarizeMessages } from "../lib/summarize";
 import { logError } from "../lib/diag";
+import { maybeAskNotificationPermission } from "../lib/notify";
 import { getApiKey, loadSettings, useSettings } from "../lib/settings";
 import { beginRun, endRun, isRunning, setRunError, stopRun, updateRun, useRun, type StreamingState } from "../lib/coachRuns";
 import { buildPrompt, type CoachMode } from "../coach/systemPrompt";
@@ -69,6 +70,7 @@ export function useCoachChat(conversationId: number | undefined, mode: CoachMode
         return;
       }
 
+      maybeAskNotificationPermission();
       // Não aguarda: a resposta segue em segundo plano mesmo se a tela for fechada.
       void runCoachTurn(conversationId, mode, attachments);
     },
@@ -157,7 +159,7 @@ export async function runCoachTurn(convId: number, mode: CoachMode, attachments:
       ...result.usage,
       costUsd: estimateCostUsd(result.servedBy, result.usage),
     });
-    endRun(convId, result.stopReason === "refusal" ? "O modelo recusou responder a esta mensagem." : null);
+    endRun(convId, result.stopReason === "refusal" ? "O modelo recusou responder a esta mensagem." : null, result.text);
   } catch (err) {
     logError("coach.run", err);
     const msg = describeError(err);
@@ -166,7 +168,7 @@ export async function runCoachTurn(convId: number, mode: CoachMode, attachments:
         .add({ conversationId: convId, role: "assistant", content: state.text, toolEvents: state.toolEvents, createdAt: Date.now(), error: msg })
         .catch(() => {});
     }
-    endRun(convId, msg);
+    endRun(convId, msg, state.text);
   }
 }
 
