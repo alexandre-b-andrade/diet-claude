@@ -1,0 +1,114 @@
+/**
+ * Respostas do coach em andamento, fora do ciclo de vida das telas.
+ * Uma resposta continua sendo gerada (e é gravada no banco ao terminar) mesmo que o usuário
+ * troque de aba; a tela de chat apenas se inscreve para mostrar o progresso.
+ */
+import { useSyncExternalStore } from "react";
+import type { ToolEvent } from "./claude";
+
+export interface StreamingState {
+  text: string;
+  toolEvents: ToolEvent[];
+}
+
+interface RunEntry {
+  streaming: StreamingState | null;
+  error: string | null;
+  controller: AbortController | null;
+  /** Resposta terminou enquanto o usuário não estava vendo esta conversa. */
+  unseen: boolean;
+}
+
+const runs = new Map<number, RunEntry>();
+const listeners = new Set<() => void>();
+/** Conversa aberta na tela agora (para saber se a resposta foi vista). */
+let viewing: number | undefined;
+let version = 0;
+
+function emit() {
+  version++;
+  listeners.forEach((l) => l());
+}
+
+function entry(id: number): RunEntry {
+  let e = runs.get(id);
+  if (!e) {
+    e = { streaming: null, error: null, controller: null, unseen: false };
+    runs.set(id, e);
+  }
+  return e;
+}
+
+export function subscribe(l: () => void) {
+  listeners.add(l);
+  return () => listeners.delete(l);
+}
+
+export function isRunning(id: number): boolean {
+  return Boolean(runs.get(id)?.controller);
+}
+
+export function beginRun(id: number): AbortController | null {
+  const e = entry(id);
+  if (e.controller) return null; // já há uma resposta em andamento nesta conversa
+  e.controller = new AbortController();
+  e.streaming = { text: "", toolEvents: [] };
+  e.error = null;
+  e.unseen = false;
+  emit();
+  return e.controller;
+}
+
+export function updateRun(id: number, s: StreamingState) {
+  const e = entry(id);
+  e.streaming = { text: s.text, toolEvents: [...s.toolEvents] };
+  emit();
+}
+
+export function endRun(id: number, error: string | null = null) {
+  const e = entry(id);
+  e.controller = null;
+  e.streaming = null;
+  e.error = error;
+  e.unseen = viewing !== id;
+  emit();
+}
+
+export function setRunError(id: number, error: string | null) {
+  entry(id).error = error;
+  emit();
+}
+
+export function stopRun(id: number) {
+  runs.get(id)?.controller?.abort();
+}
+
+/** A tela de chat informa qual conversa está visível; marca a resposta como vista. */
+export function setViewing(id: number | undefined) {
+  viewing = id;
+  if (id !== undefined && runs.get(id)?.unseen) {
+    runs.get(id)!.unseen = false;
+    emit();
+  }
+}
+
+const EMPTY = { streaming: null, error: null };
+
+export function useRun(id: number | undefined): { streaming: StreamingState | null; error: string | null } {
+  useSyncExternalStore(subscribe, () => version);
+  if (id === undefined) return EMPTY;
+  const e = runs.get(id);
+  return e ? { streaming: e.streaming, error: e.error } : EMPTY;
+}
+
+/** Estado agregado para o indicador na aba Coach. */
+export function useCoachActivity(): { running: boolean; unseen: boolean } {
+  useSyncExternalStore(subscribe, () => version);
+  let running = false;
+  let unseen = false;
+  for (const e of runs.values()) {
+    if (e.controller) running = true;
+    if (e.unseen) unseen = true;
+  }
+  return { running, unseen };
+}
