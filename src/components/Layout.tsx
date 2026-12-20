@@ -1,6 +1,7 @@
 import { NavLink, Outlet } from "react-router-dom";
 import { LayoutDashboard, MessageCircle, NotebookPen, Settings } from "lucide-react";
 import { useT, type Key } from "../i18n";
+import { useCoachActivity } from "../lib/coachRuns";
 
 const tabs: { to: string; label: Key; icon: typeof LayoutDashboard }[] = [
   { to: "/hoje", label: "nav.today", icon: LayoutDashboard },
@@ -11,6 +12,7 @@ const tabs: { to: string; label: Key; icon: typeof LayoutDashboard }[] = [
 
 export default function Layout() {
   const { t } = useT();
+  const activity = useCoachActivity();
   return (
     <div className="flex h-full flex-col">
       <main className="flex-1 overflow-hidden">
@@ -28,7 +30,17 @@ export default function Layout() {
                   }`
                 }
               >
-                <Icon size={22} strokeWidth={1.75} />
+                <span className="relative">
+                  <Icon size={22} strokeWidth={1.75} />
+                  {to === "/chat" && (activity.running || activity.unseen) && (
+                    <span
+                      className={`absolute -top-0.5 -right-1 h-2.5 w-2.5 rounded-full border-2 border-white ${activity.running ? "animate-pulse bg-amber-500" : "bg-brand-600"}`}
+                      aria-hidden="true"
+                      data-activity={activity.running ? "running" : "unseen"}
+                      title={activity.running ? "Coach respondendo" : "Nova resposta do coach"}
+                    />
+                  )}
+                </span>
                 {t(label)}
               </NavLink>
             </li>

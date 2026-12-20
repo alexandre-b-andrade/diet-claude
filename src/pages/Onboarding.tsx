@@ -8,22 +8,28 @@ import { createConversation, useCoachChat } from "../hooks/useCoachChat";
 import { db, getCombinadosAtivos, getProfile, upsertProfile } from "../lib/db";
 import { Button } from "../components/ui";
 import { useT } from "../i18n";
+import { setViewing } from "../lib/coachRuns";
 
 const STEPS = ["Objetivo", "Dados", "Histórico", "Rotina", "Atividade", "Combinados"] as const;
 
 export default function OnboardingPage() {
   const navigate = useNavigate();
-  const conv = useLiveQuery(() => db.conversations.where("kind").equals("onboarding").last(), []);
+  // undefined = carregando; null = ainda não existe (evita criar uma entrevista duplicada ao recarregar).
+  const conv = useLiveQuery(async () => (await db.conversations.where("kind").equals("onboarding").last()) ?? null, []);
   const profile = useLiveQuery(getProfile, []);
   const combinados = useLiveQuery(getCombinadosAtivos, []);
   const chat = useCoachChat(conv?.id, "onboarding");
   const started = useRef(false);
+  useEffect(() => {
+    setViewing(conv?.id);
+    return () => setViewing(undefined);
+  }, [conv?.id]);
   const { t } = useT();
   const aberturaFalhou = Boolean(chat.error) && !chat.streaming && (chat.messages?.filter((m) => m.role === "assistant").length ?? 0) === 0;
 
   // Cria a conversa da entrevista e deixa o coach abrir com a primeira pergunta.
   useEffect(() => {
-    if (conv !== undefined || started.current) return;
+    if (conv !== null || started.current) return;
     started.current = true;
     (async () => {
       const id = await createConversation("onboarding");

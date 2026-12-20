@@ -8,6 +8,7 @@ import { PageHeader } from "../components/ui";
 import { createConversation, useCoachChat } from "../hooks/useCoachChat";
 import { db } from "../lib/db";
 import { takePendingSend } from "../lib/pendingSend";
+import { setViewing } from "../lib/coachRuns";
 import { useT } from "../i18n";
 
 export default function ChatPage() {
@@ -36,6 +37,12 @@ export default function ChatPage() {
   }, [convId, navigate]);
 
   const chat = useCoachChat(convId, "coach");
+
+  // Informa qual conversa está na tela (a resposta que terminar aqui conta como vista).
+  useEffect(() => {
+    setViewing(convId);
+    return () => setViewing(undefined);
+  }, [convId]);
   const { t } = useT();
 
   // Busca na conversa atual: ids das mensagens que contêm o termo, em ordem cronológica.
