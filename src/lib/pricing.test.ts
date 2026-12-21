@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import { estimateCostUsd, modelInfo, DEFAULT_MODEL } from "./pricing";
 
 describe("pricing", () => {
-  it("default model is Sonnet 5.5", () => {
-    expect(DEFAULT_MODEL).toBe("claude-sonnet-5-5");
-    expect(modelInfo("desconhecido").id).toBe("claude-sonnet-5-5");
+  it("default model is Sonnet 5.6", () => {
+    expect(DEFAULT_MODEL).toBe("claude-sonnet-5-6");
+    expect(modelInfo("desconhecido").id).toBe("claude-sonnet-5-6");
   });
 
   it("estimates cost per million tokens", () => {
@@ -18,13 +18,13 @@ describe("pricing", () => {
   });
 
   it("cache reads are cheaper than fresh input", () => {
-    const fresh = estimateCostUsd("claude-sonnet-5-5", {
+    const fresh = estimateCostUsd("claude-sonnet-5-6", {
       inputTokens: 10_000,
       outputTokens: 0,
       cacheWriteTokens: 0,
       cacheReadTokens: 0,
     });
-    const cached = estimateCostUsd("claude-sonnet-5-5", {
+    const cached = estimateCostUsd("claude-sonnet-5-6", {
       inputTokens: 0,
       outputTokens: 0,
       cacheWriteTokens: 0,
