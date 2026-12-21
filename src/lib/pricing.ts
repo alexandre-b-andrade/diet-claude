@@ -1,5 +1,5 @@
 /** Modelos oferecidos ao usuário e preços (US$ por milhão de tokens). */
-export type ModelId = "claude-opus-5-5" | "claude-sonnet-5-5" | "claude-haiku-5-5";
+export type ModelId = "claude-opus-5-5" | "claude-sonnet-5-6" | "claude-sonnet-5-5" | "claude-haiku-5-5";
 
 export interface ModelInfo {
   id: ModelId;
@@ -23,9 +23,18 @@ export const MODELS: ModelInfo[] = [
     cacheRead: 0.2,
   },
   {
+    id: "claude-sonnet-5-6",
+    label: "Claude Sonnet 5.6",
+    description: "Padrão. Rápido e econômico, bom para o dia a dia.",
+    input: 2,
+    output: 10,
+    cacheWrite: 2.5,
+    cacheRead: 0.1,
+  },
+  {
     id: "claude-sonnet-5-5",
     label: "Claude Sonnet 5.5",
-    description: "Padrão. Rápido e econômico, bom para o dia a dia.",
+    description: "Versão anterior do Sonnet, mesmo preço.",
     input: 2,
     output: 10,
     cacheWrite: 2.5,
@@ -42,7 +51,7 @@ export const MODELS: ModelInfo[] = [
   },
 ];
 
-export const DEFAULT_MODEL: ModelId = "claude-sonnet-5-5";
+export const DEFAULT_MODEL: ModelId = "claude-sonnet-5-6";
 
 export function modelInfo(id: string): ModelInfo {
   return MODELS.find((m) => m.id === id) ?? MODELS.find((m) => m.id === DEFAULT_MODEL)!;
