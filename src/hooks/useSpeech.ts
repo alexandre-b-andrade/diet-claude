@@ -35,11 +35,19 @@ export function useSpeech({ lang = "pt-BR", onTranscript }: Options) {
   const finalRef = useRef("");
   const cb = useRef(onTranscript);
   cb.current = onTranscript;
-  const stoppedByUser = useRef(false);
 
   const stop = useCallback(() => {
-    stoppedByUser.current = true;
     recRef.current?.stop();
+  }, []);
+
+  /** Encerra e descarta o que ainda chegar: depois de enviar, um resultado atrasado reescreveria o campo. */
+  const cancel = useCallback(() => {
+    const rec = recRef.current;
+    if (!rec) return;
+    rec.onresult = rec.onerror = rec.onend = null;
+    recRef.current = null;
+    setListening(false);
+    rec.abort();
   }, []);
 
   const start = useCallback(() => {
@@ -50,7 +58,6 @@ export function useSpeech({ lang = "pt-BR", onTranscript }: Options) {
     }
     setError(null);
     finalRef.current = "";
-    stoppedByUser.current = false;
     const rec = new Ctor();
     rec.lang = lang;
     rec.continuous = true;
@@ -73,7 +80,6 @@ export function useSpeech({ lang = "pt-BR", onTranscript }: Options) {
     rec.onend = () => {
       setListening(false);
       recRef.current = null;
-      cb.current(finalRef.current, "");
     };
     recRef.current = rec;
     try {
@@ -84,7 +90,7 @@ export function useSpeech({ lang = "pt-BR", onTranscript }: Options) {
     }
   }, [lang]);
 
-  useEffect(() => () => recRef.current?.abort(), []);
+  useEffect(() => cancel, [cancel]);
 
-  return { supported: speechSupported, listening, error, start, stop };
+  return { supported: speechSupported, listening, error, start, stop, cancel };
 }
