@@ -16,6 +16,7 @@ export const pt = {
   "setup.privacy": "Sua chave e todos os seus dados de saúde ficam somente neste aparelho. O app não tem servidor: o único tráfego externo é a conversa enviada à API da Anthropic. Este app não substitui nutricionista ou médico.",
   // dashboard
   "today.title": "Hoje",
+  "today.quick": "Rápido",
   "today.log": "Registrar",
   "today.balance": "Saldo do dia",
   "today.trainingDay": "dia de treino",

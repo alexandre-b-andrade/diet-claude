@@ -19,7 +19,7 @@ describe("upgrade v1 -> current", () => {
 
     const { db } = await import("./db");
     await db.open();
-    expect(db.verno).toBe(6);
+    expect(db.verno).toBe(7);
     const conv = await db.conversations.get(cid as number);
     expect(conv?.kind).toBe("coach");
     expect(await db.messages.count()).toBe(1);

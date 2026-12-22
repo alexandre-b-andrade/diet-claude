@@ -5,6 +5,7 @@ import ChatPage from "./pages/Chat";
 import CombinadosPage from "./pages/Combinados";
 import DashboardPage from "./pages/Dashboard";
 import OnboardingPage from "./pages/Onboarding";
+import RapidoPage from "./pages/Rapido";
 import RegistrosPage from "./pages/Registros";
 import RelatorioPage from "./pages/Relatorio";
 import SettingsPage from "./pages/Settings";
@@ -38,6 +39,7 @@ export default function App() {
             <Route path="/combinados" element={<CombinadosPage />} />
             <Route path="/chat" element={<ChatPage />} />
             <Route path="/chat/:conversationId" element={<ChatPage />} />
+            <Route path="/rapido" element={<RapidoPage />} />
             <Route path="/registros/*" element={<RegistrosPage />} />
             <Route path="/config" element={<SettingsPage />} />
             <Route path="/relatorio" element={<div className="h-full overflow-y-auto"><RelatorioPage /></div>} />

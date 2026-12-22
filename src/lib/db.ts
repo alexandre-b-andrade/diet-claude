@@ -128,8 +128,43 @@ export interface MealItem {
   carboG: number;
   gorduraG: number;
   fibraG?: number;
-  /** De onde vieram os valores: "taco", "usuario", "openfoodfacts", "usda", "estimativa". */
+  /** De onde vieram os valores: "taco", "usuario", "openfoodfacts", "usda", "receita", "estimativa". */
   fonte?: string;
+  /** A quantidade foi informada ou conferida pelo usuário, e não estimada pelo coach. */
+  porcaoConfirmada?: boolean;
+}
+
+/** Refeição salva para registrar de novo com um toque. */
+export interface FavoriteMeal {
+  id?: number;
+  nome: string;
+  /** Refeição em que costuma entrar (Café da manhã, Almoço...). */
+  refeicao?: string;
+  itens: MealItem[];
+  createdAt: number;
+  updatedAt: number;
+}
+
+/** Receita da casa: os ingredientes somam o total, dividido pelo rendimento. */
+export interface Recipe {
+  id?: number;
+  nome: string;
+  /** Quantas porções a receita rende. */
+  porcoes: number;
+  itens: MealItem[];
+  createdAt: number;
+  updatedAt: number;
+}
+
+/** Porção que o usuário definiu ("meu arroz é 120 g"). */
+export interface PortionPref {
+  /** Nome normalizado, chave da tabela: uma porção por alimento. */
+  chave: string;
+  nome: string;
+  gramas: number;
+  /** Medida caseira equivalente, ex. "1 concha". */
+  medida?: string;
+  updatedAt: number;
 }
 
 export interface Meal {
@@ -271,6 +306,9 @@ export interface WeeklyReview {
 }
 
 class DietCoachDB extends Dexie {
+  favorites!: EntityTable<FavoriteMeal, "id">;
+  recipes!: EntityTable<Recipe, "id">;
+  portions!: EntityTable<PortionPref, "chave">;
   reviews!: EntityTable<WeeklyReview, "id">;
   documents!: EntityTable<UserDocument, "id">;
   measurements!: EntityTable<Measurement, "id">;
@@ -368,6 +406,12 @@ class DietCoachDB extends Dexie {
       documents: "++id, tipo, data, createdAt",
       reviews: "++id, semanaInicio, createdAt",
     });
+    // As tabelas não citadas continuam como na versão anterior.
+    this.version(7).stores({
+      favorites: "++id, updatedAt",
+      recipes: "++id, nome",
+      portions: "chave",
+    });
   }
 }
 
@@ -388,6 +432,9 @@ export const ALL_TABLES = [
   "labs",
   "documents",
   "reviews",
+  "favorites",
+  "recipes",
+  "portions",
 ] as const;
 export type TableName = (typeof ALL_TABLES)[number];
 

@@ -3,6 +3,7 @@ import { db, isAgua, isCafe, type Meal, type MealItem } from "../lib/db";
 import { nowTime, todayKey } from "../lib/dates";
 import { resumoDia, somarItens, somarRefeicoes } from "../lib/diary";
 import { lookupBarcode, porPorcao, searchFoods } from "../lib/foods";
+import { buscarReceitas, definirPorcao, favoritar, porcaoDaReceita } from "../lib/quick";
 import { loadSettings } from "../lib/settings";
 import { saveUsdaHit, searchUsda } from "../lib/usda";
 import { dataStr, horaStr, naoNeg } from "./schema";
@@ -23,7 +24,8 @@ const itemSchema = z.object({
   carboG: naoNeg(),
   gorduraG: naoNeg(),
   fibraG: opt(naoNeg()),
-  fonte: opt(z.string().describe("taco, usuario, openfoodfacts, usda ou estimativa")),
+  fonte: opt(z.string().describe("taco, usuario, openfoodfacts, usda, receita ou estimativa")),
+  porcaoInformada: opt(z.boolean().describe("true só se o usuário disse a quantidade ou ela veio da porção habitual dele; false se você estimou")),
 });
 
 function toItem(i: z.infer<typeof itemSchema>): MealItem {
@@ -38,6 +40,7 @@ function toItem(i: z.infer<typeof itemSchema>): MealItem {
     gorduraG: i.gorduraG,
     fibraG: i.fibraG ?? undefined,
     fonte: i.fonte ?? undefined,
+    ...(i.porcaoInformada ? { porcaoConfirmada: true } : {}),
   };
 }
 
@@ -154,7 +157,7 @@ export const consultarDiario = tool({
 export const buscarAlimento = tool({
   name: "buscar_alimento",
   description:
-    "Busca alimentos na tabela TACO (brasileira, 591 itens) e nos alimentos cadastrados pelo usuário; se nada for encontrado e o USDA estiver habilitado nas configurações, busca também no USDA FoodData Central (termo em inglês ajuda). Retorna valores por 100 g e, se pedido, por porção. Prefira esta ferramenta a estimar de cabeça. Use termos simples, ex. 'arroz cozido', 'peito frango grelhado', 'pão francês'.",
+    "Busca alimentos na tabela TACO (brasileira, 591 itens) e nos alimentos cadastrados pelo usuário, e traz também as receitas dele; se nada for encontrado e o USDA estiver habilitado nas configurações, busca também no USDA FoodData Central (termo em inglês ajuda). Retorna valores por 100 g e, se pedido, por porção. Prefira esta ferramenta a estimar de cabeça. Use termos simples, ex. 'arroz cozido', 'peito frango grelhado', 'pão francês'.",
   schema: z.object({
     termo: z.string(),
     gramas: opt(z.number().describe("Se informado, retorna também os valores para essa porção")),
@@ -175,6 +178,7 @@ export const buscarAlimento = tool({
         aviso = `USDA indisponível: ${(e as Error).message}`;
       }
     }
+    const receitas = buscarReceitas(await db.recipes.toArray(), input.termo).map((r) => ({ nome: r.nome, porPorcao: porcaoDaReceita(r) }));
     const out = hits.map((h) => ({
       ref: h.ref,
       nome: h.nome,
@@ -186,7 +190,7 @@ export const buscarAlimento = tool({
       ...(input.gramas ? { porcao: { gramas: input.gramas, ...porPorcao(h, input.gramas) } } : {}),
     }));
     return {
-      result: JSON.stringify(out.length ? { aviso, resultados: out } : { aviso: aviso ?? "Nada encontrado. Tente outro termo ou estime e marque fonte 'estimativa'." }),
+      result: JSON.stringify(out.length || receitas.length ? { aviso, ...(receitas.length ? { receitasDoUsuario: receitas } : {}), resultados: out } : { aviso: aviso ?? "Nada encontrado. Tente outro termo ou estime e marque fonte 'estimativa'." }),
       summary: `Alimento buscado: "${input.termo}" (${out.length} resultados${out[0]?.fonte === "usda" ? ", USDA" : ""})`,
     };
   },
@@ -210,7 +214,7 @@ export const buscarCodigoBarras = tool({
 export const salvarAlimento = tool({
   name: "salvar_alimento",
   description:
-    "Cadastra um alimento do usuário (rótulo, receita própria ou tabela enviada) com valores por 100 g, para reutilizar em buscas futuras. Use quando o usuário enviar rótulo, tabela nutricional ou receita.",
+    "Cadastra um alimento do usuário (rótulo ou tabela enviada) com valores por 100 g, para reutilizar em buscas futuras. Use quando o usuário enviar rótulo ou tabela nutricional. Para receitas com ingredientes use salvar_receita.",
   schema: z.object({
     nome: z.string(),
     marca: opt(z.string()),
@@ -236,6 +240,51 @@ export const salvarAlimento = tool({
       createdAt: Date.now(),
     });
     return { result: JSON.stringify({ ok: true, id }), summary: `Alimento salvo: ${input.nome}` };
+  },
+});
+
+export const salvarPorcao = tool({
+  name: "salvar_porcao",
+  description: "Grava a porção habitual de um alimento para usar quando o usuário não informar a quantidade. Use quando ele disser quanto costuma comer ou corrigir a mesma porção mais de uma vez. Não use para uma quantidade pontual.",
+  schema: z.object({
+    alimento: z.string().describe("Nome simples do alimento, começando pelo principal, ex. 'arroz' ou 'arroz integral'"),
+    gramas: z.number().positive().max(5000),
+    medida: opt(z.string().describe("Medida caseira equivalente, ex. '1 concha'")),
+  }),
+  async run(input) {
+    await definirPorcao(input.alimento, input.gramas, input.medida ?? undefined);
+    return { result: JSON.stringify({ ok: true }), summary: `Porção salva: ${input.alimento} · ${input.gramas} g` };
+  },
+});
+
+export const salvarReceita = tool({
+  name: "salvar_receita",
+  description: "Salva uma receita do usuário com ingredientes e rendimento, para registrar por porção depois. Os itens são a receita inteira, não uma porção. Se já existir receita com o mesmo nome, ela é substituída. Pergunte o rendimento se o usuário não disser.",
+  schema: z.object({
+    nome: z.string().min(1),
+    porcoes: z.number().positive().describe("Quantas porções a receita inteira rende"),
+    itens: z.array(itemSchema).min(1),
+  }),
+  async run(input) {
+    const agora = Date.now();
+    const igual = (await db.recipes.toArray()).find((r) => r.nome.trim().toLowerCase() === input.nome.trim().toLowerCase());
+    const receita = { ...(igual ?? { createdAt: agora }), nome: input.nome.trim(), porcoes: input.porcoes, itens: input.itens.map(toItem), updatedAt: agora };
+    await db.recipes.put(receita);
+    const p = porcaoDaReceita(receita);
+    return { result: JSON.stringify({ ok: true, porPorcao: p }), summary: `Receita ${igual ? "atualizada" : "salva"}: ${receita.nome} · ${p.kcal} kcal por porção` };
+  },
+});
+
+export const salvarFavorita = tool({
+  name: "salvar_favorita",
+  description: "Salva uma refeição já registrada (id do diário) nas favoritas do usuário. Use só quando ele pedir.",
+  schema: z.object({ id: z.number(), nome: opt(z.string().describe("Nome curto; padrão: descrição da refeição")) }),
+  async run(input) {
+    const m = await db.meals.get(input.id);
+    if (!m) return { result: JSON.stringify({ ok: false, erro: "Refeição não encontrada" }), summary: `Refeição ${input.id} não encontrada` };
+    const nome = input.nome || m.descricao;
+    const nova = await favoritar(nome, m.refeicao, m.itens);
+    return { result: JSON.stringify({ ok: true, jaExistia: !nova }), summary: nova ? `Favorita salva: ${nome}` : `Já estava nas favoritas: ${nome}` };
   },
 });
 
@@ -271,6 +320,9 @@ function addDaysKey(key: string, n: number): string {
 }
 
 export const DIARY_TOOLS: CoachTool[] = [
+  salvarPorcao,
+  salvarReceita,
+  salvarFavorita,
   registrarRefeicao,
   atualizarRefeicao,
   removerRefeicao,

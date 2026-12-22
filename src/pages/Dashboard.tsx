@@ -1,7 +1,7 @@
 import { Suspense, lazy } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { Link } from "react-router-dom";
-import { Coffee, Droplets, MessageCircle } from "lucide-react";
+import { Coffee, Droplets, MessageCircle, Zap } from "lucide-react";
 import IntakeCard from "../components/IntakeCard";
 import InstallCard from "../components/InstallCard";
 import Insights from "../components/Insights";
@@ -67,9 +67,14 @@ export default function DashboardPage() {
       <PageHeader
         title={t("today.title")}
         action={
-          <Link to="/chat" className="flex items-center gap-1 rounded-full bg-brand-700 px-3 py-1.5 text-xs font-medium text-white">
-            <MessageCircle size={14} /> {t("today.log")}
-          </Link>
+          <div className="flex gap-2">
+            <Link to="/rapido" className="flex items-center gap-1 rounded-full bg-brand-50 px-3 py-2 text-xs font-medium text-brand-800">
+              <Zap size={14} /> {t("today.quick")}
+            </Link>
+            <Link to="/chat" className="flex items-center gap-1 rounded-full bg-brand-700 px-3 py-2 text-xs font-medium text-white">
+              <MessageCircle size={14} /> {t("today.log")}
+            </Link>
+          </div>
         }
       />
       <div className="flex-1 overflow-y-auto px-4 py-4">
