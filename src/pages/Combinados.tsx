@@ -1,3 +1,4 @@
+import { num as fmtNum } from "../lib/format";
 import { useEffect, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useNavigate } from "react-router-dom";
@@ -135,7 +136,7 @@ export default function CombinadosPage() {
                   />
                   <button
                     type="button"
-                    className="text-stone-400 hover:text-red-600"
+                    className="btn-icone -mr-3 text-stone-500 hover:text-red-600"
                     onClick={() => set("refeicoes", form.refeicoes.filter((_, j) => j !== i))}
                     aria-label="Remover refeição"
                   >
@@ -171,7 +172,7 @@ export default function CombinadosPage() {
                   <Input value={r} onChange={(e) => set("regras", form.regras.map((x, j) => (j === i ? e.target.value : x)))} />
                   <button
                     type="button"
-                    className="text-stone-400 hover:text-red-600"
+                    className="btn-icone -mr-3 text-stone-500 hover:text-red-600"
                     onClick={() => set("regras", form.regras.filter((_, j) => j !== i))}
                     aria-label="Remover regra"
                   >
@@ -210,7 +211,7 @@ export default function CombinadosPage() {
               <ul className="mt-2 space-y-1">
                 {historico.map((h) => (
                   <li key={h.id}>
-                    v{h.versao} · {new Date(h.createdAt).toLocaleDateString("pt-BR")} · {h.metaKcal} kcal / {h.metaProteinaG} g proteína · {h.status}
+                    v{h.versao} · {new Date(h.createdAt).toLocaleDateString("pt-BR")} · {fmtNum(h.metaKcal)} kcal / {fmtNum(h.metaProteinaG)} g proteína · {h.status}
                   </li>
                 ))}
               </ul>

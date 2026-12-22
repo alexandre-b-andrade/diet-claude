@@ -244,14 +244,14 @@ Configurações › Uso mostra a fração de tokens de entrada lidos do cache e 
 12. Testes de navegador no CI.
 
 **Interface**
-13. Card de instalação recolhido, para o saldo do dia aparecer primeiro.
-14. Resumo do coach na tela Hoje: próxima refeição e o que falta.
-15. Textos de 10 px maiores e com mais contraste; áreas de toque de 44 px.
-16. Vírgula decimal em todas as telas (hoje algumas mostram ponto).
-17. Abas de Registros em uma linha.
-18. Modo escuro.
-19. Enter para nova linha no teclado do celular.
-20. Dividir o pacote principal por tela, para abrir mais rápido.
+13. ~~Card de instalação recolhido, para o saldo do dia aparecer primeiro~~ (feito, ver 7.6).
+14. ~~Resumo do coach na tela Hoje: próxima refeição e o que falta~~ (feito, ver 7.6).
+15. ~~Textos de 10 px maiores e com mais contraste; áreas de toque de 44 px~~ (feito, ver 7.6).
+16. ~~Vírgula decimal em todas as telas (hoje algumas mostram ponto)~~ (feito, ver 7.6).
+17. ~~Abas de Registros em uma linha~~ (feito, ver 7.6).
+18. ~~Modo escuro~~ (feito, ver 7.6).
+19. ~~Enter para nova linha no teclado do celular~~ (feito, ver 7.6).
+20. ~~Dividir o pacote principal por tela, para abrir mais rápido~~ (feito, ver 7.6).
 
 ## 7.4 Registro rápido (implementado em 2026-12-22)
 
@@ -273,6 +273,15 @@ Configurações › Uso mostra a fração de tokens de entrada lidos do cache e 
 - **Proteções**: gasto abaixo da TMB é tratado como registro incompleto e não altera metas; confiança baixa mantém a fórmula; na primeira semana de uso (perda de água) a confiança não chega a alta.
 - **Meta sugerida**: mantém o déficit combinado sobre o gasto real, desconta a média das kcal extras de treino, muda no máximo 300 kcal por vez, no mínimo 14 dias após a última aprovação, com déficit de até 25% e piso de 1200 kcal. Vira proposta de Combinados e só vale após aprovação. `gastoBaseKcal` guarda o gasto usado, para a revisão seguinte não descontar duas vezes.
 - **Coach**: recebe o gasto no contexto e `calcular_metas` passa a usá-lo.
+
+## 7.6 Interface (implementado em 2026-12-22)
+
+- **Modo escuro**: Configurações › Aparência (automático, claro, escuro). `public/theme.js` define `data-theme` antes da primeira pintura; `src/index.css` troca os valores das cores, e as classes dos componentes não mudam. Cores com dois usos (o verde é fundo de botão e cor de texto) têm variáveis `--text-color-*` e `--background-color-*`. A impressão continua clara. Em gráficos e SVG, use as variáveis, nunca hexadecimal.
+- **Próxima refeição** (`src/lib/nextMeal.ts`): primeira refeição combinada ainda não registrada, com tolerância de 90 minutos. Divide o que falta no dia entre as refeições restantes, com almoço e jantar valendo mais que lanches. Sem uso da API; "Pedir ideia" envia uma pergunta ao coach.
+- **Números**: `num()` em `src/lib/format.ts` para tudo que aparece na tela.
+- **Toque**: `button` e links têm área mínima de 44 px por `::after`; ícones dentro de listas usam `btn-icone`, que ocupa 44 px de verdade para não invadir a linha vizinha.
+- **Teclado**: em aparelho de toque, Enter quebra linha e o envio é pelo botão; com teclado físico, Enter envia.
+- **Carregamento**: cada tela em um pacote separado. O pacote inicial caiu de cerca de 365 para 144 KB (gzip). As abas são adiantadas 1,5 s após abrir.
 
 ## 8. Riscos e cuidados
 - **Precisão nutricional**: estimativas por foto têm erro alto; o app deve mostrar faixas e pedir confirmação de porções.

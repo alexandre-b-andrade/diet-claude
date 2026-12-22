@@ -1,3 +1,4 @@
+import { num } from "../../lib/format";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { Barcode, Camera, Search, Trash2 } from "lucide-react";
@@ -33,7 +34,7 @@ export default function Alimentos() {
     setCodeMsg(null);
     try {
       const f = await lookupBarcode(c);
-      setCodeMsg(f ? `Encontrado: ${f.nome}${f.marca ? ` (${f.marca})` : ""} — ${f.kcal} kcal/100 g. Salvo nos seus alimentos.` : "Produto não encontrado no Open Food Facts.");
+      setCodeMsg(f ? `Encontrado: ${f.nome}${f.marca ? ` (${f.marca})` : ""} — ${num(f.kcal)} kcal/100 g. Salvo nos seus alimentos.` : "Produto não encontrado no Open Food Facts.");
     } catch (e) {
       setCodeMsg(`Erro: ${(e as Error).message}`);
     } finally {
@@ -46,7 +47,7 @@ export default function Alimentos() {
     <div className="space-y-4">
       <Card title="Buscar alimento">
         <div className="relative">
-          <Search size={16} className="absolute top-3 left-3 text-stone-400" />
+          <Search size={16} className="absolute top-3 left-3 text-stone-500" />
           <Input className="pl-9" placeholder="Ex.: arroz cozido, peito de frango, pão francês" value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
         {hits.length > 0 && (
@@ -61,11 +62,11 @@ export default function Alimentos() {
                   </p>
                 </div>
                 <div className="shrink-0 text-right text-xs text-stone-600">
-                  <p className="font-medium text-stone-900">{h.kcal} kcal</p>
+                  <p className="font-medium text-stone-900">{num(h.kcal)} kcal</p>
                   <p>
-                    P {h.proteinaG} · C {h.carboG} · G {h.gorduraG}
+                    P {num(h.proteinaG)} · C {num(h.carboG)} · G {num(h.gorduraG)}
                   </p>
-                  <p className="text-stone-400">por 100 g</p>
+                  <p className="text-stone-500">por 100 g</p>
                 </div>
               </li>
             ))}
@@ -113,17 +114,17 @@ export default function Alimentos() {
                   <p className="text-xs text-stone-500">
                     {c.marca ? `${c.marca} · ` : ""}
                     {c.fonte}
-                    {c.porcaoG ? ` · porção ${c.porcaoG} g` : ""}
+                    {c.porcaoG ? ` · porção ${num(c.porcaoG)} g` : ""}
                   </p>
                 </div>
                 <div className="flex shrink-0 items-start gap-2 text-right text-xs text-stone-600">
                   <div>
-                    <p className="font-medium text-stone-900">{c.kcal} kcal</p>
+                    <p className="font-medium text-stone-900">{num(c.kcal)} kcal</p>
                     <p>
-                      P {c.proteinaG} · C {c.carboG} · G {c.gorduraG}
+                      P {num(c.proteinaG)} · C {num(c.carboG)} · G {num(c.gorduraG)}
                     </p>
                   </div>
-                  <button onClick={() => confirm(`Remover ${c.nome}?`) && db.foods.delete(c.id!)} className="text-stone-400 hover:text-red-600" aria-label="Remover">
+                  <button onClick={() => confirm(`Remover ${c.nome}?`) && db.foods.delete(c.id!)} className="text-stone-500 hover:text-red-600" aria-label="Remover">
                     <Trash2 size={14} />
                   </button>
                 </div>

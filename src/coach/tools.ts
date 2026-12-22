@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { num } from "../lib/format";
 import {
   db,
   getCombinadosAtivos,
@@ -119,7 +120,7 @@ export const calcularMetasTool = tool({
     });
     return {
       result: JSON.stringify({ ok: true, idade: idadeAnos(p.nascimento!), ...metas, origemDoGasto: usaReal ? "medido pelo app (diário e peso)" : "fórmula", ...(usaReal ? { gastoPelaFormulaKcal: formulaKcal, descontoTreinoKcal: extraTreinoKcal } : {}) }),
-      summary: `Metas calculadas: ${metas.metaKcal} kcal, ${metas.metaProteinaG} g proteína`,
+      summary: `Metas calculadas: ${num(metas.metaKcal)} kcal, ${num(metas.metaProteinaG)} g proteína`,
     };
   },
 });
@@ -186,7 +187,7 @@ export const proporCombinados = tool({
         substituiuVersao: anterior?.versao ?? null,
         instrucao: "Diga ao usuário para revisar e aprovar na tela Combinados. Até lá, os Combinados aprovados anteriores continuam valendo.",
       }),
-      summary: `Combinados v${versao} propostos: ${input.metaKcal} kcal, ${input.metaProteinaG} g proteína`,
+      summary: `Combinados v${versao} propostos: ${num(input.metaKcal)} kcal, ${num(input.metaProteinaG)} g proteína`,
     };
   },
 });

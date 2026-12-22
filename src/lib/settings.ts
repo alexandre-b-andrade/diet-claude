@@ -22,7 +22,11 @@ export interface Settings {
   coachTone: CoachTone;
   /** Avisar quando uma resposta do coach ficar pronta fora da conversa. */
   notifyReplies: boolean;
+  /** Tema da interface; "auto" segue o aparelho. Lido também por public/theme.js. */
+  theme: Theme;
 }
+
+export type Theme = "auto" | "claro" | "escuro";
 
 export type CoachTone = "tecnico" | "direto" | "acolhedor" | "equilibrado";
 
@@ -53,7 +57,7 @@ export function setAdvanced(v: boolean) {
 const SETTINGS_KEY = "dietcoach.settings";
 const API_KEY = "dietcoach.apiKey";
 
-const DEFAULTS: Settings = { model: DEFAULT_MODEL, rememberKey: true, brlRate: 5.5, monthlyBudgetUsd: 0, reminders: REMINDER_DEFAULTS, usdaEnabled: false, usdaApiKey: "", language: "pt-BR", coffeeMaxCups: 3, coachTone: "tecnico", notifyReplies: true };
+const DEFAULTS: Settings = { model: DEFAULT_MODEL, rememberKey: true, brlRate: 5.5, monthlyBudgetUsd: 0, reminders: REMINDER_DEFAULTS, usdaEnabled: false, usdaApiKey: "", language: "pt-BR", coffeeMaxCups: 3, coachTone: "tecnico", notifyReplies: true, theme: "auto" };
 
 const listeners = new Set<() => void>();
 function notify() {
@@ -80,6 +84,7 @@ export function loadSettings(): Settings {
 export function saveSettings(patch: Partial<Settings>) {
   const next = { ...loadSettings(), ...patch };
   localStorage.setItem(SETTINGS_KEY, JSON.stringify(next));
+  if (patch.theme && typeof window !== "undefined") window.dispatchEvent(new Event("dietcoach:tema"));
   notify();
 }
 

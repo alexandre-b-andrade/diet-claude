@@ -1,5 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
+import { ABORTED } from "./coachRuns";
 import type { CoachTool } from "../coach/tools";
 import type { PromptParts } from "../coach/systemPrompt";
 import type { Attachment } from "./attachments";
@@ -264,7 +265,7 @@ function zodToInputSchema(schema: CoachTool["schema"]): BetaTool["input_schema"]
   return { ...json, type: "object" } as BetaTool["input_schema"];
 }
 
-export const ABORTED = "Resposta interrompida.";
+export { ABORTED };
 
 /** Mensagem amigável para erros da API. */
 export function describeError(err: unknown): string {

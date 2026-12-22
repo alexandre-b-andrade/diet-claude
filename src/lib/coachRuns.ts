@@ -5,7 +5,10 @@
  */
 import { useSyncExternalStore } from "react";
 import type { Attachment } from "./attachments";
-import { ABORTED, type ToolEvent } from "./claude";
+import type { ToolEvent } from "./claude";
+
+/** Mensagem gravada quando o usuário para a resposta. */
+export const ABORTED = "Resposta interrompida.";
 
 export interface StreamingState {
   text: string;

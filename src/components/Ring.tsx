@@ -1,3 +1,4 @@
+import { num } from "../lib/format";
 /** Anel de progresso simples em SVG. */
 export default function Ring({
   value,
@@ -23,7 +24,7 @@ export default function Ring({
   const dash = Math.min(pct, 1) * c;
   return (
     <div className="flex flex-col items-center">
-      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} role="img" aria-label={`${label}: ${value} de ${max} ${unit}`}>
+      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} role="img" aria-label={`${label}: ${num(value)} de ${num(max)} ${unit}`}>
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--color-stone-200)" strokeWidth="10" />
         <circle
           cx={size / 2}
@@ -37,10 +38,10 @@ export default function Ring({
           transform={`rotate(-90 ${size / 2} ${size / 2})`}
         />
         <text x="50%" y="46%" textAnchor="middle" className="fill-stone-900" style={{ fontSize: size * 0.2, fontWeight: 600 }}>
-          {Math.round(value)}
+          {num(Math.round(value))}
         </text>
         <text x="50%" y="64%" textAnchor="middle" className="fill-stone-500" style={{ fontSize: size * 0.1 }}>
-          {ofLabel} {Math.round(max)} {unit}
+          {ofLabel} {num(Math.round(max))} {unit}
         </text>
       </svg>
       <span className="mt-1 text-xs text-stone-600">{label}</span>

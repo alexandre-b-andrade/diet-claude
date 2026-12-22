@@ -1,3 +1,4 @@
+import { comSinal, num } from "../lib/format";
 import { useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { Link } from "react-router-dom";
@@ -50,17 +51,17 @@ export default function RelatorioPage() {
   return (
     <div className="relatorio mx-auto max-w-3xl bg-white px-6 py-6 text-sm text-stone-900 print:px-0">
       <div className="no-print mb-4 flex flex-wrap items-center justify-between gap-2">
-        <Link to="/config" className="flex items-center gap-1 text-sm text-stone-600">
+        <Link to="/config" className="flex min-h-11 items-center gap-1 text-sm text-stone-600">
           <ArrowLeft size={16} /> {t("settings.title")}
         </Link>
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs text-stone-500">{t("report.period")}</span>
           {PERIODOS.map((p) => (
-            <button key={p} onClick={() => setDias(p)} className={`rounded-full px-3 py-1 text-xs ${dias === p ? "bg-brand-700 text-white" : "bg-stone-100 text-stone-600"}`}>
+            <button key={p} onClick={() => setDias(p)} className={`min-h-11 rounded-full px-3 text-xs ${dias === p ? "bg-brand-700 text-white" : "bg-stone-100 text-stone-600"}`}>
               {t("report.days", { n: p })}
             </button>
           ))}
-          <button onClick={() => window.print()} className="flex items-center gap-1 rounded-xl bg-brand-700 px-3 py-1.5 text-xs font-medium text-white">
+          <button onClick={() => window.print()} className="flex items-center gap-1 min-h-11 rounded-xl bg-brand-700 px-3 text-xs font-medium text-white">
             <Printer size={14} /> {t("report.print")}
           </button>
         </div>
@@ -78,9 +79,9 @@ export default function RelatorioPage() {
         <dl className="grid grid-cols-2 gap-x-6 gap-y-1 sm:grid-cols-3">
           {profile.sexo && <Item k="Sexo" v={profile.sexo} />}
           {profile.nascimento && <Item k="Idade" v={`${idadeAnos(profile.nascimento)} anos`} />}
-          {profile.alturaCm && <Item k="Altura" v={`${profile.alturaCm} cm`} />}
-          {profile.pesoAtualKg && <Item k="Peso atual" v={`${profile.pesoAtualKg} kg`} />}
-          {profile.objetivo && <Item k="Objetivo" v={`${profile.objetivo}${profile.metaPesoKg ? ` · meta ${profile.metaPesoKg} kg` : ""}${profile.prazo ? ` · ${profile.prazo}` : ""}`} />}
+          {profile.alturaCm && <Item k="Altura" v={`${num(profile.alturaCm)} cm`} />}
+          {profile.pesoAtualKg && <Item k="Peso atual" v={`${num(profile.pesoAtualKg)} kg`} />}
+          {profile.objetivo && <Item k="Objetivo" v={`${profile.objetivo}${profile.metaPesoKg ? ` · meta ${num(profile.metaPesoKg)} kg` : ""}${profile.prazo ? ` · ${profile.prazo}` : ""}`} />}
           {profile.nivelAtividade && <Item k="Atividade" v={profile.nivelAtividade} />}
           {profile.treinos && <Item k="Treinos" v={profile.treinos} />}
           {profile.restricoes && <Item k="Restrições" v={profile.restricoes} />}
@@ -91,11 +92,11 @@ export default function RelatorioPage() {
       {combinados && (
         <Sec title={`Combinados v${combinados.versao}${combinados.status === "aprovado" ? "" : " (proposta)"}`}>
           <dl className="grid grid-cols-2 gap-x-6 gap-y-1 sm:grid-cols-4">
-            <Item k="Calorias" v={`${combinados.metaKcal} kcal/dia`} />
-            <Item k="Proteína" v={`${combinados.metaProteinaG} g/dia`} />
-            <Item k="Carboidrato" v={`${combinados.carboMinG}–${combinados.carboMaxG} g`} />
-            <Item k="Gordura" v={`${combinados.gorduraMinG}–${combinados.gorduraMaxG} g`} />
-            <Item k="Dia de treino" v={`+${combinados.treinoAjusteKcal} kcal, +${combinados.treinoAjusteCarboG} g carbo`} />
+            <Item k="Calorias" v={`${num(combinados.metaKcal)} kcal/dia`} />
+            <Item k="Proteína" v={`${num(combinados.metaProteinaG)} g/dia`} />
+            <Item k="Carboidrato" v={`${num(combinados.carboMinG)}–${num(combinados.carboMaxG)} g`} />
+            <Item k="Gordura" v={`${num(combinados.gorduraMinG)}–${num(combinados.gorduraMaxG)} g`} />
+            <Item k="Dia de treino" v={`+${num(combinados.treinoAjusteKcal)} kcal, +${num(combinados.treinoAjusteCarboG)} g carbo`} />
             <Item k="Pesagem" v={combinados.pesagem} />
             <Item k="Cintura" v={combinados.cintura} />
             <Item k="Bioimpedância" v={combinados.bioimpedancia} />
@@ -115,8 +116,8 @@ export default function RelatorioPage() {
         {noPeriodo.length ? (
           <>
             <p className="mb-2 text-stone-700">
-              {noPeriodo[0].valor} kg em {fmt(noPeriodo[0].date)} → {noPeriodo.at(-1)!.valor} kg em {fmt(noPeriodo.at(-1)!.date)} (média 7 dias: {ma.at(-1)?.valor} kg)
-              {tend ? `. Tendência: ${tend.porSemana > 0 ? "+" : ""}${tend.porSemana} kg/semana nos últimos 28 dias.` : "."}
+              {num(noPeriodo[0].valor)} kg em {fmt(noPeriodo[0].date)} → {num(noPeriodo.at(-1)!.valor)} kg em {fmt(noPeriodo.at(-1)!.date)} (média 7 dias: {num(ma.at(-1)!.valor)} kg)
+              {tend ? `. Tendência: ${comSinal(tend.porSemana)} kg/semana nos últimos 28 dias.` : "."}
             </p>
             <Sparkline pontos={noPeriodo.map((p) => p.valor)} meta={profile.metaPesoKg} />
             <table className="mt-2 w-full text-xs">
@@ -125,7 +126,7 @@ export default function RelatorioPage() {
                   <tr key={i}>
                     {row.map((p) => (
                       <td key={p.date} className="py-0.5 pr-3">
-                        {fmt(p.date)}: <strong>{p.valor}</strong>
+                        {fmt(p.date)}: <strong>{num(p.valor)}</strong>
                       </td>
                     ))}
                   </tr>
@@ -142,7 +143,7 @@ export default function RelatorioPage() {
         <Sec title="Medidas (cm)">
           <Table
             head={["Data", "Medida", "Valor"]}
-            rows={umPorDiaTipo(medidas).map((m) => [fmt(m.date), m.tipo, String(m.valor)])}
+            rows={umPorDiaTipo(medidas).map((m) => [fmt(m.date), m.tipo, num(m.valor)])}
           />
         </Sec>
       )}
@@ -172,7 +173,7 @@ export default function RelatorioPage() {
               `${m.refeicoesFora}`,
               s(m.mediaAguaMl),
               `${m.treinos}`,
-              m.variacaoPesoKg === null ? "–" : `${m.variacaoPesoKg > 0 ? "+" : ""}${m.variacaoPesoKg}`,
+              m.variacaoPesoKg === null ? "–" : comSinal(m.variacaoPesoKg),
             ])}
           />
         </Sec>
@@ -186,12 +187,12 @@ export default function RelatorioPage() {
             return (
               <div key={d} className="mb-2 break-inside-avoid">
                 <p className="font-medium">
-                  {formatDateKey(d, { weekday: "short", day: "2-digit", month: "2-digit" })} · {tot.kcal} kcal · P {tot.proteinaG} g · C {tot.carboG} g · G {tot.gorduraG} g
+                  {formatDateKey(d, { weekday: "short", day: "2-digit", month: "2-digit" })} · {num(tot.kcal)} kcal · P {num(tot.proteinaG)} g · C {num(tot.carboG)} g · G {num(tot.gorduraG)} g
                 </p>
                 <ul className="pl-4 text-xs text-stone-700">
                   {ms.map((m) => (
                     <li key={m.id}>
-                      {m.hora} {m.refeicao}: {m.descricao} ({m.kcal} kcal, P {m.proteinaG} g){m.classificacao !== "dentro" ? ` · ${m.classificacao}` : ""}
+                      {m.hora} {m.refeicao}: {m.descricao} ({num(m.kcal)} kcal, P {num(m.proteinaG)} g){m.classificacao !== "dentro" ? ` · ${m.classificacao}` : ""}
                     </li>
                   ))}
                 </ul>
@@ -203,7 +204,7 @@ export default function RelatorioPage() {
 
       {labs.length > 0 && (
         <Sec title="Exames laboratoriais">
-          <Table head={["Data", "Exame", "Valor", "Referência"]} rows={labs.map((l) => [fmt(l.date), l.exame, `${l.valor}${l.unidade ? ` ${l.unidade}` : ""}`, l.referencia ?? "–"])} />
+          <Table head={["Data", "Exame", "Valor", "Referência"]} rows={labs.map((l) => [fmt(l.date), l.exame, `${num(l.valor)}${l.unidade ? ` ${l.unidade}` : ""}`, l.referencia ?? "–"])} />
         </Sec>
       )}
 
@@ -296,8 +297,8 @@ function Sparkline({ pontos, meta }: { pontos: number[]; meta?: number }) {
   const d = pontos.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
   return (
     <svg viewBox={`0 0 ${w} ${h}`} className="h-20 w-full" role="img" aria-label="Evolução do peso">
-      {meta && <line x1={0} x2={w} y1={y(meta)} y2={y(meta)} stroke="#0d9488" strokeDasharray="4 4" />}
-      <path d={d} fill="none" stroke="#0f766e" strokeWidth={2} />
+      {meta && <line x1={0} x2={w} y1={y(meta)} y2={y(meta)} stroke="var(--color-brand-600)" strokeDasharray="4 4" />}
+      <path d={d} fill="none" stroke="var(--color-brand-600)" strokeWidth={2} />
     </svg>
   );
 }
@@ -309,7 +310,7 @@ function chunk<T>(arr: T[], n: number): T[][] {
 }
 
 function s(v: number | null | undefined): string {
-  return v === null || v === undefined ? "–" : String(v);
+  return v === null || v === undefined ? "–" : num(v);
 }
 
 function umPorDiaTipo(ms: { date: string; tipo: string; valor: number; createdAt: number }[]) {

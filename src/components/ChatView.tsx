@@ -6,7 +6,7 @@ import { fileToAttachment, type Attachment } from "../lib/attachments";
 import type { ChatMessage } from "../lib/db";
 import type { StreamingState } from "../hooks/useCoachChat";
 import { useT } from "../i18n";
-import { fold } from "../lib/foods";
+import { fold } from "../lib/text";
 import { getDraft, getDraftFiles, setDraft as saveDraft, setDraftFiles } from "../lib/drafts";
 
 interface Props {
@@ -29,6 +29,8 @@ interface Props {
   searchTerm?: string;
 }
 
+/** Aparelho de toque (sem teclado físico como entrada principal). */
+const TOQUE = matchMedia("(pointer: coarse)");
 const MIN_H = 44;
 
 let measureCanvas: HTMLCanvasElement | null = null;
@@ -284,7 +286,7 @@ export default function ChatView({ messages, streaming, error, onSend, onStop, o
               {attachments.map((a, i) => (
                 <span key={i} className="inline-flex items-center gap-1 rounded-full bg-stone-100 px-3 py-1 text-xs">
                   {a.name}
-                  <button type="button" onClick={() => setAttachments((l) => l.filter((_, j) => j !== i))} aria-label="Remover anexo">
+                  <button type="button" onClick={() => setAttachments((l) => l.filter((_, j) => j !== i))} className="p-1" aria-label="Remover anexo">
                     <X size={12} />
                   </button>
                 </span>
@@ -315,12 +317,14 @@ export default function ChatView({ messages, streaming, error, onSend, onStop, o
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey) {
+                // No teclado do celular, Enter quebra linha; o envio é pelo botão.
+                if (e.key === "Enter" && !e.shiftKey && !TOQUE.matches) {
                   e.preventDefault();
                   e.currentTarget.form?.requestSubmit();
                 }
               }}
               rows={1}
+              enterKeyHint={TOQUE.matches ? "enter" : "send"}
               style={{ minHeight: MIN_H }}
               disabled={Boolean(streaming)}
               placeholder={streaming ? t("chat.wait") : (placeholder ?? "Escreva aqui…")}
@@ -416,7 +420,7 @@ function MarkText({ text, term }: { text: string; term: string }) {
   while ((i = flat.indexOf(n, from)) >= 0) {
     if (i > from) parts.push(text.slice(from, i));
     parts.push(
-      <mark key={i} className="rounded bg-amber-300 px-0.5 text-stone-900">
+      <mark key={i} className="rounded bg-amber-300 px-0.5 text-black">
         {text.slice(i, i + n.length)}
       </mark>,
     );

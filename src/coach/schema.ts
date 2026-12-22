@@ -1,6 +1,9 @@
 import { z } from "zod";
 import type { Faixa } from "../lib/limits";
 
+// O zod compila validadores com eval, que a política de segurança da página bloqueia.
+z.config({ jitless: true });
+
 /**
  * Formatos aceitos nas ferramentas do coach. Um registro com data fora do padrão não apareceria
  * em nenhuma tela; com a validação, o erro volta ao modelo e ele corrige na mesma resposta.

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ChevronDown, ChevronUp, List, Plus, Search, X } from "lucide-react";
-import { fold } from "../lib/foods";
+import { fold } from "../lib/text";
 import ConversationsPanel from "../components/ConversationsPanel";
 import ChatView from "../components/ChatView";
 import { PageHeader } from "../components/ui";
@@ -77,14 +77,14 @@ export default function ChatPage() {
       <PageHeader
         title={t("chat.title")}
         action={
-          <div className="flex items-center gap-1">
-            <button onClick={() => setSearchOpen((v) => !v)} className={`rounded-full p-2 hover:bg-stone-100 ${searchOpen ? "bg-brand-50 text-brand-700" : "text-stone-600"}`} aria-label={t("chat.searchInChat")}>
+          <div className="-my-1 -mr-3 flex items-center">
+            <button onClick={() => setSearchOpen((v) => !v)} className={`btn-icone rounded-full hover:bg-stone-100 ${searchOpen ? "bg-brand-50 text-brand-700" : "text-stone-600"}`} aria-label={t("chat.searchInChat")}>
               <Search size={20} />
             </button>
-            <button onClick={() => setPanelOpen(true)} className="rounded-full p-2 text-stone-600 hover:bg-stone-100" aria-label={t("chat.conversations")}>
+            <button onClick={() => setPanelOpen(true)} className="btn-icone rounded-full text-stone-600 hover:bg-stone-100" aria-label={t("chat.conversations")}>
               <List size={20} />
             </button>
-            <button onClick={startNew} className="rounded-full p-2 text-stone-600 hover:bg-stone-100" aria-label={t("chat.new")}>
+            <button onClick={startNew} className="btn-icone rounded-full text-stone-600 hover:bg-stone-100" aria-label={t("chat.new")}>
               <Plus size={20} />
             </button>
           </div>
@@ -93,7 +93,7 @@ export default function ChatPage() {
       <ConversationsPanel open={panelOpen} onClose={() => setPanelOpen(false)} currentId={convId} onNew={startNew} />
       {searchOpen && (
         <div className="flex items-center gap-2 border-b border-stone-200 bg-white px-4 py-2">
-          <Search size={16} className="shrink-0 text-stone-400" />
+          <Search size={16} className="shrink-0 text-stone-500" />
           <input
             autoFocus
             value={term}

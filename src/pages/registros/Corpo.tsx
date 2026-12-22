@@ -1,3 +1,4 @@
+import { num } from "../../lib/format";
 import { useState, type FormEvent } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { Trash2 } from "lucide-react";
@@ -48,7 +49,7 @@ function MedidaRapida() {
     }
     await db.measurements.add({ date, tipo, valor: v, createdAt: Date.now() });
     if (tipo === "peso" || tipo === "cintura") await medidaNoPerfil(tipo, date, v);
-    setMsg(`${MEDIDA_LABEL[tipo]}: ${String(v).replace(".", ",")} registrado em ${formatDateKey(date)}.`);
+    setMsg(`${MEDIDA_LABEL[tipo]}: ${num(v)} registrado em ${formatDateKey(date)}.`);
     setValor(undefined);
   }
 
@@ -253,7 +254,7 @@ function Historico() {
     <Card title="Histórico">
       <Section title="Medidas">
         {medidas?.map((m) => (
-          <Row key={m.id} left={`${formatDateKey(m.date)} · ${MEDIDA_LABEL[m.tipo].replace(/ \(.*\)/, "")}`} right={`${m.valor} ${m.tipo === "peso" ? "kg" : "cm"}`} onDelete={async () => {
+          <Row key={m.id} data={formatDateKey(m.date)} nome={MEDIDA_LABEL[m.tipo].replace(/ \(.*\)/, "")} right={`${num(m.valor)} ${m.tipo === "peso" ? "kg" : "cm"}`} onDelete={async () => {
             await db.measurements.delete(m.id!);
             await medidaRemovida(m);
           }} />
@@ -263,20 +264,21 @@ function Historico() {
         {bios?.map((b) => (
           <Row
             key={b.id}
-            left={`${formatDateKey(b.date)}${b.fonte ? ` · ${b.fonte}` : ""}`}
-            right={[b.gorduraPct != null ? `${b.gorduraPct}%` : null, b.massaMagraKg != null ? `${b.massaMagraKg} kg magra` : null, b.gorduraVisceral != null ? `visc ${b.gorduraVisceral}` : null].filter(Boolean).join(" · ")}
+            data={formatDateKey(b.date)}
+            nome={b.fonte || "Bioimpedância"}
+            right={[b.gorduraPct != null ? `${num(b.gorduraPct)}%` : null, b.massaMagraKg != null ? `${num(b.massaMagraKg)} kg magra` : null, b.gorduraVisceral != null ? `visc ${num(b.gorduraVisceral)}` : null].filter(Boolean).join(" · ")}
             onDelete={() => db.bioimpedance.delete(b.id!)}
           />
         ))}
       </Section>
       <Section title="Treinos">
         {treinos?.map((t) => (
-          <Row key={t.id} left={`${formatDateKey(t.date)} · ${t.tipo}`} right={`${t.duracaoMin} min · ${t.intensidade}`} onDelete={() => db.activities.delete(t.id!)} />
+          <Row key={t.id} data={formatDateKey(t.date)} nome={t.tipo} right={`${t.duracaoMin} min · ${t.intensidade}`} onDelete={() => db.activities.delete(t.id!)} />
         ))}
       </Section>
       <Section title="Exames">
         {labs?.map((l) => (
-          <Row key={l.id} left={`${formatDateKey(l.date)} · ${l.exame}`} right={`${l.valor}${l.unidade ? ` ${l.unidade}` : ""}${l.referencia ? ` (ref ${l.referencia})` : ""}`} onDelete={() => db.labs.delete(l.id!)} />
+          <Row key={l.id} data={`${formatDateKey(l.date)}${l.referencia ? ` · ref. ${l.referencia}` : ""}`} nome={l.exame} right={`${num(l.valor)}${l.unidade ? ` ${l.unidade}` : ""}`} onDelete={() => db.labs.delete(l.id!)} />
         ))}
       </Section>
     </Card>
@@ -294,13 +296,16 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
-function Row({ left, right, onDelete }: { left: string; right: string; onDelete: () => unknown }) {
+function Row({ data, nome, right, onDelete }: { data: string; nome: string; right: string; onDelete: () => unknown }) {
   return (
-    <li className="flex items-center justify-between gap-2 py-1.5">
-      <span className="min-w-0 truncate text-stone-700">{left}</span>
-      <span className="flex shrink-0 items-center gap-2">
-        <span className="font-medium">{right}</span>
-        <button onClick={() => confirm("Remover registro?") && onDelete()} className="text-stone-400 hover:text-red-600" aria-label="Remover">
+    <li className="flex items-center justify-between gap-2">
+      <span className="min-w-0 py-1.5">
+        <span className="block text-stone-700">{nome}</span>
+        <span className="block text-xs text-stone-500">{data}</span>
+      </span>
+      <span className="flex shrink-0 items-center">
+        <span className="text-right font-medium">{right}</span>
+        <button onClick={() => confirm("Remover registro?") && onDelete()} className="btn-icone -mr-3 text-stone-500 hover:text-red-600" aria-label="Remover">
           <Trash2 size={14} />
         </button>
       </span>

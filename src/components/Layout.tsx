@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { NavLink, Outlet } from "react-router-dom";
 import { LayoutDashboard, MessageCircle, NotebookPen, Settings } from "lucide-react";
 import { useT, type Key } from "../i18n";
@@ -19,7 +20,9 @@ export default function Layout() {
   return (
     <div className="flex h-full flex-col">
       <main className="flex-1 overflow-hidden">
-        <Outlet />
+        <Suspense fallback={null}>
+          <Outlet />
+        </Suspense>
       </main>
       <ReplyToast />
       {updateReady && (
@@ -37,7 +40,7 @@ export default function Layout() {
               <NavLink
                 to={to}
                 className={({ isActive }) =>
-                  `flex flex-col items-center gap-0.5 py-2 text-xs ${
+                  `flex min-h-14 flex-col items-center justify-center gap-0.5 py-2 text-xs ${
                     isActive ? "text-brand-700 font-medium" : "text-stone-500"
                   }`
                 }

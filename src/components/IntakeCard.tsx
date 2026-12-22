@@ -1,3 +1,4 @@
+import { num } from "../lib/format";
 import { useState, type ReactNode } from "react";
 import { ChevronDown, ChevronUp, Trash2, Undo2 } from "lucide-react";
 import { Card } from "./ui";
@@ -45,13 +46,13 @@ export default function IntakeCard({ title, icon, entries, value, goal, unit, li
           <span>
             <strong className={over ? "text-amber-700" : ""}>{summary}</strong>{" "}
             <span className="text-stone-500">
-              {limit ? t("intake.limit") : t("today.of")} {goal} {unit}
+              {limit ? t("intake.limit") : t("today.of")} {num(goal)} {unit}
             </span>
           </span>
         </div>
         <div className="flex flex-wrap justify-end gap-1">
           {quick.map((q) => (
-            <button key={q.label} onClick={() => add(q.ml)} className={`rounded-full px-3 py-1 text-xs font-medium ${accent}`}>
+            <button key={q.label} onClick={() => add(q.ml)} className={`min-h-11 rounded-full px-3.5 text-xs font-medium ${accent}`}>
               {q.label}
             </button>
           ))}
@@ -61,26 +62,26 @@ export default function IntakeCard({ title, icon, entries, value, goal, unit, li
         <div className={`h-full ${over ? "bg-amber-500" : color}`} style={{ width: `${pct}%` }} />
       </div>
       {entries.length > 0 && (
-        <div className="mt-2 flex items-center justify-between text-xs">
-          <button onClick={undo} className="flex items-center gap-1 text-stone-600 hover:text-stone-900">
+        <div className="mt-1 flex items-center justify-between text-xs">
+          <button onClick={undo} className="flex min-h-11 items-center gap-1 text-stone-600 hover:text-stone-900">
             <Undo2 size={12} /> {t("intake.undo")}
           </button>
-          <button onClick={() => setOpen((v) => !v)} className="flex items-center gap-1 text-stone-500 hover:text-stone-800">
+          <button onClick={() => setOpen((v) => !v)} className="flex min-h-11 items-center gap-1 text-stone-500 hover:text-stone-800">
             {open ? <ChevronUp size={12} /> : <ChevronDown size={12} />} {t("intake.entries", { n: entries.length })}
           </button>
         </div>
       )}
       {open && (
-        <ul className="mt-2 divide-y divide-stone-100 text-xs">
+        <ul className="divide-y divide-stone-100 text-xs">
           {[...entries]
             .sort((a, b) => b.createdAt - a.createdAt)
             .map((e) => (
-              <li key={e.id} className="flex items-center justify-between py-1">
+              <li key={e.id} className="flex items-center justify-between">
                 <span className="text-stone-600">
                   {new Date(e.createdAt).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })} · {e.ml} ml
                 </span>
-                <button onClick={() => db.water.delete(e.id!)} className="text-stone-400 hover:text-red-600" aria-label={t("intake.remove")}>
-                  <Trash2 size={12} />
+                <button onClick={() => db.water.delete(e.id!)} className="btn-icone -mr-3 text-stone-500 hover:text-red-600" aria-label={t("intake.remove")}>
+                  <Trash2 size={14} />
                 </button>
               </li>
             ))}

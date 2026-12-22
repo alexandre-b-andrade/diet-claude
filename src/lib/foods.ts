@@ -1,5 +1,8 @@
 import taco from "../data/taco.json";
 import { db, type CustomFood } from "./db";
+import { normalize } from "./text";
+
+export { fold, normalize } from "./text";
 
 interface TacoFood {
   id: number;
@@ -35,21 +38,6 @@ export interface FoodHit {
   fibraG: number;
   porcaoG?: number;
   score: number;
-}
-
-export function normalize(s: string): string {
-  return s
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .replace(/[^a-z0-9\s]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-/** Minúsculas sem acentos, preservando o comprimento (para destacar trechos). */
-export function fold(s: string): string {
-  return s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 }
 
 const STOP = new Set(["de", "da", "do", "com", "sem", "e", "em", "a", "o"]);

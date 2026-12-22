@@ -1,6 +1,7 @@
+import { num } from "../lib/format";
 import { Suspense, lazy } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Coffee, Droplets, MessageCircle, Zap } from "lucide-react";
 import GastoCard from "../components/GastoCard";
 import IntakeCard from "../components/IntakeCard";
@@ -17,7 +18,9 @@ import { isDemoActive } from "../lib/snapshot";
 const Trends = lazy(() => import("../components/Trends"));
 import { Card, PageHeader } from "../components/ui";
 import { db, getCombinadosAtivos, getCombinadosPendentes, getProfile, isAgua, isCafe } from "../lib/db";
-import { todayKey } from "../lib/dates";
+import { nowTime, todayKey } from "../lib/dates";
+import { proximaRefeicao } from "../lib/nextMeal";
+import { queueSend } from "../lib/pendingSend";
 import { CLASSIFICACAO_LABEL, calcularSaldo, somarRefeicoes } from "../lib/diary";
 import { idadeAnos } from "../lib/metas";
 
@@ -43,6 +46,7 @@ export default function DashboardPage() {
   const hoje = todayKey();
   const { settings } = useSettings();
   const { t } = useT();
+  const navigate = useNavigate();
   const { due, done, snooze } = useReminders();
   const monthUsage = useLiveQuery(() => db.usage.where("createdAt").aboveOrEqual(startOfMonth()).toArray(), []);
   const gastoMes = (monthUsage ?? []).reduce((s, u) => s + u.costUsd, 0);
@@ -56,6 +60,7 @@ export default function DashboardPage() {
 
   const totais = somarRefeicoes(meals ?? []);
   const saldo = combinados ? calcularSaldo(totais, combinados, (treinos?.length ?? 0) > 0) : undefined;
+  const proxima = combinados && saldo && meals ? proximaRefeicao(combinados.refeicoes, meals, nowTime(), { kcal: saldo.restanteKcal, proteinaG: saldo.restanteProteinaG }) : undefined;
   const aguaEntries = (water ?? []).filter(isAgua);
   const cafeEntries = (water ?? []).filter(isCafe);
   const aguaMl = aguaEntries.reduce((s, w) => s + w.ml, 0);
@@ -124,7 +129,7 @@ export default function DashboardPage() {
             <Card className="border-amber-200 bg-amber-50">
               <p className="text-sm font-medium text-stone-800">{t("today.pendingProposal", { v: pendente.versao })}</p>
               <p className="mt-1 text-sm text-stone-600">{t("today.pendingProposalHint", { kcal: pendente.metaKcal, prot: pendente.metaProteinaG, cur: combinados?.versao ?? "" })}</p>
-              <Link to="/combinados" className="mt-3 inline-block rounded-xl bg-amber-600 px-4 py-2 text-sm font-medium text-white">
+              <Link to="/combinados" className="mt-3 inline-block rounded-xl bg-amber-700 px-4 py-2.5 text-sm font-medium text-white">
                 {t("today.reviewProposal")}
               </Link>
             </Card>
@@ -151,6 +156,29 @@ export default function DashboardPage() {
                 <Macro label={t("today.fat")} value={totais.gorduraG} min={combinados.gorduraMinG} max={combinados.gorduraMaxG} />
                 <Macro label={t("today.fiber")} value={totais.fibraG} min={combinados.fibraG ?? 25} />
               </div>
+              {proxima && !onboardingPending && (
+                <div className="mt-3 flex items-center justify-between gap-3 border-t border-stone-100 pt-3 text-sm">
+                  <div className="min-w-0">
+                    <p className="font-medium">{t("today.next", { nome: proxima.nome, hora: proxima.horario })}</p>
+                    {(proxima.kcal || proxima.proteinaG) && (
+                      <p className="text-xs text-stone-600">
+                        {t("today.nextSize", { alvo: [proxima.kcal && `${num(proxima.kcal)} kcal`, proxima.proteinaG && t("today.nextProtein", { prot: proxima.proteinaG })].filter(Boolean).join(t("today.and")) })}
+                      </p>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const alvo = [proxima.kcal && `${proxima.kcal} kcal`, proxima.proteinaG && `${proxima.proteinaG} g de proteína`].filter(Boolean).join(" e ");
+                      queueSend({ text: `O que posso comer na próxima refeição, ${proxima.nome} (${proxima.horario})?${alvo ? ` Pelo saldo de hoje, cerca de ${alvo}.` : ""}`, attachments: [] });
+                      navigate("/chat");
+                    }}
+                    className="min-h-11 shrink-0 rounded-xl bg-brand-50 px-3 font-medium text-brand-800"
+                  >
+                    {t("today.askIdea")}
+                  </button>
+                </div>
+              )}
             </Card>
           )}
 
@@ -170,9 +198,9 @@ export default function DashboardPage() {
                       <p className="truncate text-stone-600">{m.descricao}</p>
                     </div>
                     <div className="shrink-0 text-right">
-                      <p className="font-medium">{m.kcal} kcal</p>
-                      <p className="text-xs text-stone-500">P {m.proteinaG} g</p>
-                      <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-[10px] ${CLASS_STYLE[m.classificacao]}`}>
+                      <p className="font-medium">{num(m.kcal)} kcal</p>
+                      <p className="text-xs text-stone-500">P {num(m.proteinaG)} g</p>
+                      <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-xs ${CLASS_STYLE[m.classificacao]}`}>
                         {CLASSIFICACAO_LABEL[m.classificacao]}
                       </span>
                     </div>
@@ -202,7 +230,7 @@ export default function DashboardPage() {
             date={hoje}
             color="bg-sky-500"
             accent="bg-sky-50 text-sky-700 hover:bg-sky-100"
-            summary={`${aguaMl} ml`}
+            summary={`${num(aguaMl)} ml`}
           />
 
           <IntakeCard
@@ -229,7 +257,7 @@ export default function DashboardPage() {
           {!onboardingPending && <GastoCard />}
           {!onboardingPending && <WeeklyReviewCard />}
 
-          <Suspense fallback={<Card title="Tendências"><p className="text-sm text-stone-400">Carregando…</p></Card>}>
+          <Suspense fallback={<Card title="Tendências"><p className="text-sm text-stone-500">Carregando…</p></Card>}>
             <Trends />
           </Suspense>
 
@@ -241,7 +269,7 @@ export default function DashboardPage() {
                     <dt className="text-stone-500">{t("today.goal")}</dt>
                     <dd>
                       {OBJETIVO_LABEL[profile.objetivo]}
-                      {profile.metaPesoKg ? ` · meta ${profile.metaPesoKg} kg` : ""}
+                      {profile.metaPesoKg ? ` · meta ${num(profile.metaPesoKg)} kg` : ""}
                       {profile.prazo ? ` · ${profile.prazo}` : ""}
                     </dd>
                   </>
@@ -249,14 +277,14 @@ export default function DashboardPage() {
                 {profile.pesoAtualKg && (
                   <>
                     <dt className="text-stone-500">{t("today.currentWeight")}</dt>
-                    <dd>{profile.pesoAtualKg} kg</dd>
+                    <dd>{num(profile.pesoAtualKg)} kg</dd>
                   </>
                 )}
                 {profile.alturaCm && profile.nascimento && (
                   <>
                     <dt className="text-stone-500">{t("today.heightAge")}</dt>
                     <dd>
-                      {profile.alturaCm} cm · {idadeAnos(profile.nascimento)} {t("today.years")}
+                      {num(profile.alturaCm)} cm · {idadeAnos(profile.nascimento)} {t("today.years")}
                     </dd>
                   </>
                 )}
@@ -279,7 +307,7 @@ function Macro({ label, value, min, max }: { label: string; value: number; min: 
     <div className="rounded-xl bg-stone-50 p-2">
       <p className="text-stone-500">{label}</p>
       <p className={`text-sm font-semibold ${ok ? "text-stone-900" : "text-amber-700"}`}>{Math.round(value)} g</p>
-      <p className="text-[10px] text-stone-400">{max === undefined ? `meta ${min}` : `${min}–${max}`}</p>
+      <p className="text-xs text-stone-500">{max === undefined ? `meta ${min}` : `${min}–${max}`}</p>
     </div>
   );
 }

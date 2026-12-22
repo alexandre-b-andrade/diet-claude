@@ -1,3 +1,4 @@
+import { num } from "../lib/format";
 import { useEffect, useRef, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
@@ -142,7 +143,7 @@ export default function RapidoPage() {
           <Card>
             <div className="flex flex-wrap gap-1.5" role="group" aria-label="Refeição">
               {nomes.map((n) => (
-                <button key={n} type="button" aria-pressed={n === refeicao} onClick={() => setEscolhida(n)} className={`rounded-full px-3 py-2 text-xs ${n === refeicao ? "bg-brand-700 font-medium text-white" : "bg-stone-100 text-stone-700"}`}>
+                <button key={n} type="button" aria-pressed={n === refeicao} onClick={() => setEscolhida(n)} className={`min-h-11 rounded-full px-3 text-xs ${n === refeicao ? "bg-brand-700 font-medium text-white" : "bg-stone-100 text-stone-700"}`}>
                   {n}
                 </button>
               ))}
@@ -158,7 +159,7 @@ export default function RapidoPage() {
               <ListaItens itens={itens} onChange={alterar} />
               <div className="mt-3 flex flex-wrap items-center gap-1.5" role="group" aria-label="Classificação">
                 {CLASSES.map((c) => (
-                  <button key={c} type="button" aria-pressed={c === classificacao} onClick={() => setClasse(c)} className={`rounded-full px-3 py-2 text-xs ${c === classificacao ? { dentro: "bg-brand-100 font-medium text-brand-800", atencao: "bg-amber-100 font-medium text-amber-800", fora: "bg-red-100 font-medium text-red-700" }[c] : "bg-stone-100 text-stone-600"}`}>
+                  <button key={c} type="button" aria-pressed={c === classificacao} onClick={() => setClasse(c)} className={`min-h-11 rounded-full px-3 text-xs ${c === classificacao ? { dentro: "bg-brand-100 font-medium text-brand-800", atencao: "bg-amber-100 font-medium text-amber-800", fora: "bg-red-100 font-medium text-red-700" }[c] : "bg-stone-100 text-stone-600"}`}>
                     {CLASSIFICACAO_LABEL[c]}
                   </button>
                 ))}
@@ -183,7 +184,7 @@ export default function RapidoPage() {
               (lista.length ? (
                 <ul className="divide-y divide-stone-100">
                   {lista.map(({ meal, vezes }) => (
-                    <Linha key={meal.id} titulo={meal.descricao} detalhe={`${meal.refeicao} · ${quando(meal.date)}${vezes > 1 ? ` · ${vezes} vezes` : ""} · ${meal.kcal} kcal`} onClick={() => acrescentar(meal.itens, meal)} />
+                    <Linha key={meal.id} titulo={meal.descricao} detalhe={`${meal.refeicao} · ${quando(meal.date)}${vezes > 1 ? ` · ${vezes} vezes` : ""} · ${num(meal.kcal)} kcal`} onClick={() => acrescentar(meal.itens, meal)} />
                   ))}
                 </ul>
               ) : (
@@ -193,7 +194,7 @@ export default function RapidoPage() {
               (favoritas?.length ? (
                 <ul className="divide-y divide-stone-100">
                   {favoritas.map((f) => (
-                    <Linha key={f.id} titulo={f.nome} detalhe={`${f.refeicao ? `${f.refeicao} · ` : ""}${somarItens(f.itens).kcal} kcal`} onClick={() => acrescentar(f.itens, { descricao: f.nome })} />
+                    <Linha key={f.id} titulo={f.nome} detalhe={`${f.refeicao ? `${f.refeicao} · ` : ""}${num(somarItens(f.itens).kcal)} kcal`} onClick={() => acrescentar(f.itens, { descricao: f.nome })} />
                   ))}
                 </ul>
               ) : (
@@ -204,7 +205,7 @@ export default function RapidoPage() {
                 {receitas?.length ? (
                   <ul className="divide-y divide-stone-100">
                     {receitas.map((r) => (
-                      <Linha key={r.id} titulo={r.nome} detalhe={`${porcaoDaReceita(r).kcal} kcal por porção`} onClick={() => acrescentar([porcaoDaReceita(r)])} />
+                      <Linha key={r.id} titulo={r.nome} detalhe={`${num(porcaoDaReceita(r).kcal)} kcal por porção`} onClick={() => acrescentar([porcaoDaReceita(r)])} />
                     ))}
                   </ul>
                 ) : (
@@ -241,9 +242,9 @@ export default function RapidoPage() {
             <div className="flex items-center gap-3">
               <div className="min-w-0 flex-1 text-sm">
                 <p className="font-semibold">
-                  {total.kcal} kcal · P {String(total.proteinaG).replace(".", ",")} g
+                  {num(total.kcal)} kcal · P {num(total.proteinaG)} g
                 </p>
-                {saldo && <p className="text-xs text-stone-600">{saldo.restanteKcal - total.kcal >= 0 ? `Depois faltam ${saldo.restanteKcal - total.kcal} kcal` : `Depois passa ${total.kcal - saldo.restanteKcal} kcal da meta`}</p>}
+                {saldo && <p className="text-xs text-stone-600">{saldo.restanteKcal - total.kcal >= 0 ? `Depois faltam ${num(saldo.restanteKcal - total.kcal)} kcal` : `Depois passa ${num(total.kcal - saldo.restanteKcal)} kcal da meta`}</p>}
               </div>
               <Button onClick={salvar} disabled={busy}>
                 Salvar refeição

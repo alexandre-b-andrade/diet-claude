@@ -1,3 +1,4 @@
+import { comSinal, num } from "../lib/format";
 import { useState, type ReactNode } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { Link, useNavigate } from "react-router-dom";
@@ -7,8 +8,7 @@ import { todayKey } from "../lib/dates";
 import { getCombinadosAtivos, getCombinadosPendentes } from "../lib/db";
 import { analisarGasto, MIN_DIAS_PESO, MIN_PERIODO, MIN_PESAGENS, proporMetaSugerida, type Coleta } from "../lib/gasto";
 
-const n = (v: number) => v.toLocaleString("pt-BR");
-const sinal = (v: number) => `${v > 0 ? "+" : ""}${n(v)}`;
+const n = num;
 const CONFIANCA = { alta: "Confiança alta", media: "Confiança média", baixa: "Confiança baixa" };
 
 /** Gasto calórico real, recolhido por padrão como os outros blocos da tela Hoje. */
@@ -63,7 +63,7 @@ export default function GastoCard() {
               </div>
               <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1">
                 <Linha k="Você comeu, em média" v={`${n(g.mediaKcal)} kcal`} />
-                <Linha k="Seu peso variou" v={`${String(g.pesoPorSemanaKg).replace(".", ",")} kg/semana`} />
+                <Linha k="Seu peso variou" v={`${num(g.pesoPorSemanaKg)} kg/semana`} />
                 <Linha k={g.mediaKcal <= g.gastoKcal ? "Déficit real" : "Superávit real"} v={`${n(Math.abs(g.gastoKcal - g.mediaKcal))} kcal/dia`} />
                 {a.formulaKcal && <Linha k="A fórmula estimava" v={`${n(a.formulaKcal)} kcal`} />}
               </dl>
@@ -77,7 +77,7 @@ export default function GastoCard() {
                 vigente && (
                   <div className="rounded-xl bg-brand-50 p-3">
                     <p>
-                      Para manter o ritmo combinado, a meta passaria de {n(vigente.metaKcal)} para <strong>{n(s.metaKcal)} kcal</strong> ({sinal(s.deltaKcal)}).
+                      Para manter o ritmo combinado, a meta passaria de {n(vigente.metaKcal)} para <strong>{n(s.metaKcal)} kcal</strong> ({comSinal(s.deltaKcal)}).
                     </p>
                     <Button
                       className="mt-2"

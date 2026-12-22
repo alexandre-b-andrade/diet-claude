@@ -1,4 +1,5 @@
 import { useSettings } from "../lib/settings";
+import { num } from "../lib/format";
 import { en } from "./en";
 import { pt } from "./pt";
 
@@ -9,7 +10,7 @@ const DICTS: Record<Lang, Partial<Record<Key, string>>> = { "pt-BR": pt, en };
 
 export function translate(lang: Lang, key: Key, vars?: Record<string, string | number>): string {
   let s = DICTS[lang][key] ?? pt[key] ?? key;
-  if (vars) for (const [k, v] of Object.entries(vars)) s = s.replaceAll(`{${k}}`, String(v));
+  if (vars) for (const [k, v] of Object.entries(vars)) s = s.replaceAll(`{${k}}`, typeof v === "number" ? num(v, 3, lang === "en" ? "en-US" : "pt-BR") : v);
   return s;
 }
 

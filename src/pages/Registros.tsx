@@ -20,18 +20,20 @@ export default function RegistrosPage() {
   return (
     <div className="flex h-full flex-col">
       <PageHeader title={t("records.title")} />
-      <nav className="flex flex-wrap gap-1.5 border-b border-stone-200 bg-white px-4 py-2">
+      <nav className="border-b border-stone-200 bg-white px-1">
+        <div className="mx-auto flex max-w-2xl justify-between">
         {TABS.map((tab) => (
           <NavLink
             key={tab.to}
             to={tab.to}
             className={({ isActive }) =>
-              `rounded-full px-3 py-1.5 text-sm ${isActive ? "bg-brand-700 font-medium text-white" : "bg-stone-100 text-stone-600"}`
+              `flex min-h-11 items-center border-b-2 px-1.5 text-[13px] whitespace-nowrap sm:px-3 sm:text-sm ${isActive ? "border-brand-600 font-semibold text-brand-700" : "border-transparent text-stone-600"}`
             }
           >
             {t(tab.label)}
           </NavLink>
         ))}
+        </div>
       </nav>
       <div className="flex-1 overflow-y-auto px-4 py-4">
         <div className="mx-auto max-w-2xl">
