@@ -17,7 +17,7 @@ export default function ReplyToast() {
         <Link to={`/chat/${t.convId}`} onClick={dismissToast} className="shrink-0 rounded-full bg-brand-700 px-3 py-1 text-xs font-medium text-white">
           Ver
         </Link>
-        <button onClick={dismissToast} className="shrink-0 text-stone-400 hover:text-stone-700" aria-label="Fechar aviso">
+        <button onClick={dismissToast} className="shrink-0 text-stone-500 hover:text-stone-700" aria-label="Fechar aviso">
           <X size={16} />
         </button>
       </div>

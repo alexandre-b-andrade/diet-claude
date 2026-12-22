@@ -118,7 +118,7 @@ export default function Diagnostics() {
 
   return (
     <Card title={`Diagnóstico · ${info.version}`}>
-      <pre className="max-h-64 overflow-auto rounded-xl bg-stone-50 p-3 text-[11px] leading-snug whitespace-pre-wrap text-stone-700">{text}</pre>
+      <pre className="max-h-64 overflow-auto rounded-xl bg-stone-50 p-3 text-xs leading-snug whitespace-pre-wrap text-stone-700">{text}</pre>
       <div className="mt-3 flex flex-wrap gap-2">
         <Button variant="ghost" onClick={copy}>
           {copied ? "Copiado" : "Copiar diagnóstico"}

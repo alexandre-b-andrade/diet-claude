@@ -1,13 +1,14 @@
-import { useState } from "react";
+import { Suspense, lazy, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useNavigate } from "react-router-dom";
-import Md from "./Md";
 import { CalendarCheck, ChevronDown, ChevronRight } from "lucide-react";
 import { Button, Card } from "./ui";
 import { db, getCombinadosAtivos } from "../lib/db";
 import { formatDateKey, todayKey } from "../lib/dates";
 import { queueSend } from "../lib/pendingSend";
 import { metricasEmTexto, metricasSemana, semanaAnterior } from "../lib/weekly";
+
+const Md = lazy(() => import("./Md"));
 
 export default function WeeklyReviewCard() {
   const navigate = useNavigate();
@@ -71,6 +72,7 @@ export default function WeeklyReviewCard() {
             </div>
           )}
           {mostrar ? (
+            <Suspense fallback={null}>
             <div className="md text-sm">
               {pendente && <p className="font-medium">Último fechamento: semana de {fmt(mostrar.semanaInicio)} a {fmt(mostrar.semanaFim)}</p>}
               <Md>{mostrar.resumo}</Md>
@@ -81,6 +83,7 @@ export default function WeeklyReviewCard() {
                 </>
               )}
             </div>
+            </Suspense>
           ) : (
             !pendente && <p className="text-sm text-stone-500">O primeiro fechamento aparece na segunda-feira seguinte à primeira semana com registros.</p>
           )}

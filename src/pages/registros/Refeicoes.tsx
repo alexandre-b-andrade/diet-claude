@@ -1,3 +1,4 @@
+import { num } from "../../lib/format";
 import { useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { Link, useSearchParams } from "react-router-dom";
@@ -64,7 +65,7 @@ export default function Refeicoes() {
           <Tot label="Gordura" v={totais.gorduraG} unit="g" />
         </div>
         <p className="mt-2 text-center text-xs text-stone-500">
-          Fibras {totais.fibraG} g · Água {aguaMl} ml · Café {cafes} {cafes === 1 ? "xícara" : "xícaras"}
+          Fibras {num(totais.fibraG)} g · Água {num(aguaMl)} ml · Café {cafes} {cafes === 1 ? "xícara" : "xícaras"}
         </p>
       </Card>
 
@@ -109,15 +110,15 @@ export default function Refeicoes() {
                     <span className="text-stone-500">{m.hora}</span> {m.refeicao}
                   </p>
                   <p className="text-stone-600">{m.descricao}</p>
-                  <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-[10px] ${CLASS_STYLE[m.classificacao]}`}>
+                  <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-xs ${CLASS_STYLE[m.classificacao]}`}>
                     {CLASSIFICACAO_LABEL[m.classificacao]}
                   </span>
                   {m.motivo && <p className="mt-1 text-xs text-stone-500">{m.motivo}</p>}
                 </div>
                 <div className="shrink-0 text-right">
-                  <p className="font-medium">{m.kcal} kcal</p>
+                  <p className="font-medium">{num(m.kcal)} kcal</p>
                   <p className="text-xs text-stone-500">
-                    P {m.proteinaG} · C {m.carboG} · G {m.gorduraG}
+                    P {num(m.proteinaG)} · C {num(m.carboG)} · G {num(m.gorduraG)}
                   </p>
                 </div>
               </button>
@@ -139,28 +140,28 @@ export default function Refeicoes() {
                         <tr key={k}>
                           <td className="py-0.5">
                             {i.nome}
-                            {i.fonte && <span className="ml-1 text-stone-400">({i.fonte})</span>}
+                            {i.fonte && <span className="ml-1 text-stone-500">({i.fonte})</span>}
                           </td>
                           <td className="pl-2 text-right">
-                            {i.quantidade} {i.unidade}
-                            {i.gramas ? ` (${i.gramas} g)` : ""}
+                            {num(i.quantidade)} {i.unidade}
+                            {i.gramas ? ` (${num(i.gramas)} g)` : ""}
                           </td>
-                          <td className="pl-2 text-right">{i.kcal}</td>
-                          <td className="pl-2 text-right">{i.proteinaG}</td>
-                          <td className="pl-2 text-right">{i.carboG}</td>
-                          <td className="pl-2 text-right">{i.gorduraG}</td>
+                          <td className="pl-2 text-right">{num(i.kcal)}</td>
+                          <td className="pl-2 text-right">{num(i.proteinaG)}</td>
+                          <td className="pl-2 text-right">{num(i.carboG)}</td>
+                          <td className="pl-2 text-right">{num(i.gorduraG)}</td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
                   <div className="mt-3 grid grid-cols-2 gap-2">
-                    <Link to={`/rapido?repetir=${m.id}`} className="flex items-center justify-center gap-1.5 rounded-xl bg-stone-100 py-2.5 text-xs font-medium">
+                    <Link to={`/rapido?repetir=${m.id}`} className="flex items-center justify-center gap-1.5 min-h-11 rounded-xl bg-stone-100 text-xs font-medium">
                       <Repeat size={14} /> Repetir hoje
                     </Link>
                     <button
                       onClick={async () => setFavMsg({ id: m.id!, texto: (await favoritar(m.descricao, m.refeicao, m.itens)) ? "Salva nas favoritas." : "Já está nas favoritas." })}
                       disabled={!m.itens.length}
-                      className="flex items-center justify-center gap-1.5 rounded-xl bg-stone-100 py-2.5 text-xs font-medium disabled:opacity-50"
+                      className="flex items-center justify-center gap-1.5 min-h-11 rounded-xl bg-stone-100 text-xs font-medium disabled:opacity-50"
                     >
                       <Star size={14} /> Favoritar
                     </button>
@@ -170,11 +171,11 @@ export default function Refeicoes() {
                       {favMsg?.texto}
                     </p>
                   )}
-                  <div className="mt-3 flex justify-between text-xs">
-                    <Link to="/chat" className="text-brand-700 underline">
+                  <div className="mt-1 flex justify-between text-xs">
+                    <Link to="/chat" className="flex min-h-11 items-center text-brand-700 underline">
                       Corrigir com o coach
                     </Link>
-                    <button onClick={() => remove(m)} className="flex items-center gap-1 text-red-600">
+                    <button onClick={() => remove(m)} className="flex min-h-11 items-center gap-1 text-red-600">
                       <Trash2 size={12} /> Remover
                     </button>
                   </div>
@@ -193,12 +194,12 @@ function Tot({ label, v, meta, unit = "" }: { label: string; v: number; meta?: n
     <div>
       <p className="text-stone-500">{label}</p>
       <p className="text-sm font-semibold">
-        {Math.round(v)}
+        {num(Math.round(v))}
         {unit}
       </p>
       {meta !== undefined && (
-        <p className="text-[10px] text-stone-400">
-          de {Math.round(meta)}
+        <p className="text-xs text-stone-500">
+          de {num(Math.round(meta))}
           {unit}
         </p>
       )}

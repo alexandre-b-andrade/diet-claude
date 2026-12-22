@@ -8,6 +8,92 @@
   --color-brand-600: #0d9488;
   --color-brand-700: #0f766e;
   --color-brand-800: #115e59;
+
+  /*
+   * Cores que no modo escuro mudam conforme o uso: o mesmo verde é fundo de botão (com texto
+   * branco) e cor de texto. As classes continuam iguais: bg-white, text-brand-700 etc.
+   */
+  --background-color-white: #fff;
+  --background-color-stone-800: var(--color-stone-800);
+  --text-color-brand-100: #ccfbf1;
+  --text-color-brand-700: #0f766e;
+  --text-color-brand-800: #115e59;
+  --text-color-amber-600: var(--color-amber-600);
+  --text-color-amber-700: var(--color-amber-700);
+  --text-color-amber-800: var(--color-amber-800);
+  --text-color-red-600: var(--color-red-600);
+  --text-color-red-700: var(--color-red-700);
+  --text-color-sky-600: var(--color-sky-600);
+  --text-color-sky-700: var(--color-sky-700);
+  --text-color-sky-800: var(--color-sky-800);
+}
+
+/* Modo escuro (data-theme vem de public/theme.js). Só na tela: a impressão continua clara. */
+@media screen {
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --background-color-white: #1c1917;
+    --background-color-stone-800: #57534e;
+    --color-stone-50: #100e0d;
+    --color-stone-100: #292524;
+    --color-stone-200: #3a3532;
+    --color-stone-300: #57534e;
+    --color-stone-400: #8a837d;
+    --color-stone-500: #a8a29e;
+    --color-stone-600: #c4beb9;
+    --color-stone-700: #d6d3d1;
+    --color-stone-800: #e7e5e4;
+    --color-stone-900: #f5f5f4;
+    --color-brand-50: #0f2724;
+    --color-brand-100: #134038;
+    --color-brand-200: #1d5a52;
+    --text-color-brand-700: #5eead4;
+    --text-color-brand-800: #99f6e4;
+    --color-amber-50: #2a1f0a;
+    --color-amber-100: #3d2c0c;
+    --color-amber-200: #6b4a10;
+    --text-color-amber-600: #fbbf24;
+    --text-color-amber-700: #fcd34d;
+    --text-color-amber-800: #fde68a;
+    --color-red-50: #2d1212;
+    --color-red-100: #451a1a;
+    --color-red-200: #7f1d1d;
+    --text-color-red-600: #f87171;
+    --text-color-red-700: #fca5a5;
+    --color-sky-50: #0c2230;
+    --color-sky-100: #0f3144;
+    --color-sky-200: #15506f;
+    --text-color-sky-600: #38bdf8;
+    --text-color-sky-700: #7dd3fc;
+    --text-color-sky-800: #bae6fd;
+  }
+}
+
+/* Área de toque de pelo menos 44 px, mesmo quando o botão visível é menor. */
+@layer base {
+  button,
+  a:not(.md a) {
+    position: relative;
+  }
+  button::after,
+  a:not(.md a)::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    transform: translate(-50%, -50%);
+  }
+}
+
+/* Botão só com ícone, dentro de listas: ocupa 44 px de verdade para não invadir o vizinho. */
+@utility btn-icone {
+  display: inline-grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 44px;
+  height: 44px;
 }
 
 html, body, #root {
@@ -40,7 +126,7 @@ body {
 .md code { background: var(--color-stone-100); padding: 0 0.25rem; border-radius: 0.25rem; font-size: 0.85em; }
 .md pre { background: var(--color-stone-100); padding: 0.5rem; border-radius: 0.5rem; overflow-x: auto; }
 .md strong { font-weight: 600; }
-.md a { color: var(--color-brand-700); text-decoration: underline; }
+.md a { color: var(--text-color-brand-700); text-decoration: underline; }
 
 @media print {
   .no-print, nav { display: none !important; }

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { num } from "../lib/format";
 import { db, type Measurement, type MedidaTipo } from "../lib/db";
 import { addDays, todayKey } from "../lib/dates";
 import { mediaMovel, projecao, tendencia, umPorDia } from "../lib/body";
@@ -23,7 +24,7 @@ export const registrarPeso = tool({
     await db.measurements.add({ date, tipo: "peso", valor: input.pesoKg, notas: input.notas ?? undefined, createdAt: Date.now() });
     await medidaNoPerfil("peso", date, input.pesoKg);
     const resumo = await resumoPeso();
-    return { result: JSON.stringify({ ok: true, ...resumo }), summary: `Peso registrado: ${input.pesoKg} kg` };
+    return { result: JSON.stringify({ ok: true, ...resumo }), summary: `Peso registrado: ${num(input.pesoKg)} kg` };
   },
 });
 
@@ -39,7 +40,7 @@ export const registrarMedida = tool({
     const t = tendencia(hist, 56);
     return {
       result: JSON.stringify({ ok: true, historico: hist.slice(-8), tendenciaPorSemanaCm: t?.porSemana ?? null }),
-      summary: `${input.tipo[0].toUpperCase()}${input.tipo.slice(1)} registrada: ${input.valorCm} cm`,
+      summary: `${input.tipo[0].toUpperCase()}${input.tipo.slice(1)} registrada: ${num(input.valorCm)} cm`,
     };
   },
 });
@@ -74,7 +75,7 @@ export const registrarBioimpedancia = tool({
     await bioNoPerfil(date, bio);
     return {
       result: JSON.stringify({ ok: true, id, atual: { ...entry }, anterior }),
-      summary: `Bioimpedância registrada${input.gorduraPct ? `: ${input.gorduraPct}% gordura` : ""}`,
+      summary: `Bioimpedância registrada${input.gorduraPct ? `: ${num(input.gorduraPct)}% gordura` : ""}`,
     };
   },
 });
@@ -104,7 +105,7 @@ export const registrarTreino = tool({
     const semana = await db.activities.where("date").between(addDays(date, -6), date, true, true).toArray();
     return {
       result: JSON.stringify({ ok: true, treinosNaSemana: semana.length, minutosNaSemana: semana.reduce((s, a) => s + a.duracaoMin, 0) }),
-      summary: `Treino registrado: ${input.tipo} ${input.duracaoMin} min (${input.intensidade})`,
+      summary: `Treino registrado: ${input.tipo} ${num(input.duracaoMin)} min (${input.intensidade})`,
     };
   },
 });
@@ -144,7 +145,7 @@ export const registrarExame = tool({
     const date = input.date ?? todayKey();
     await db.labs.add({ date, exame: input.exame, valor: input.valor, unidade: input.unidade ?? undefined, referencia: input.referencia ?? undefined, notas: input.notas ?? undefined, createdAt: Date.now() });
     const anteriores = (await db.labs.where("exame").equals(input.exame).toArray()).sort((a, b) => a.date.localeCompare(b.date));
-    return { result: JSON.stringify({ ok: true, historico: anteriores.map((l) => ({ date: l.date, valor: l.valor })) }), summary: `Exame registrado: ${input.exame} ${input.valor}${input.unidade ? ` ${input.unidade}` : ""}` };
+    return { result: JSON.stringify({ ok: true, historico: anteriores.map((l) => ({ date: l.date, valor: l.valor })) }), summary: `Exame registrado: ${input.exame} ${num(input.valor)}${input.unidade ? ` ${input.unidade}` : ""}` };
   },
 });
 

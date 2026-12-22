@@ -5,7 +5,7 @@ import { MessageCircle, Pencil, Plus, Search, Trash2, X } from "lucide-react";
 import { Input } from "./ui";
 import { db, type ChatMessage, type Conversation } from "../lib/db";
 import { stopRun } from "../lib/coachRuns";
-import { normalize } from "../lib/foods";
+import { normalize } from "../lib/text";
 import { useT } from "../i18n";
 
 interface Props {
@@ -116,7 +116,7 @@ export default function ConversationsPanel({ open, onClose, currentId, onNew }: 
       </div>
       <div className="border-b border-stone-200 px-4 py-2">
         <div className="relative">
-          <Search size={16} className="absolute top-3 left-3 text-stone-400" />
+          <Search size={16} className="absolute top-3 left-3 text-stone-500" />
           <Input className="pl-9" placeholder={t("chat.searchPlaceholder")} value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
         </div>
       </div>
@@ -134,7 +134,7 @@ export default function ConversationsPanel({ open, onClose, currentId, onNew }: 
                       <span className="shrink-0">{fmt(h.msg.createdAt)}</span>
                     </p>
                     <p className="mt-0.5 text-stone-800">
-                      <span className="text-stone-400">{h.msg.role === "user" ? t("chat.you") : "Coach"}: </span>
+                      <span className="text-stone-500">{h.msg.role === "user" ? t("chat.you") : "Coach"}: </span>
                       <Highlight text={h.snippet} term={q} />
                     </p>
                   </button>
@@ -148,7 +148,7 @@ export default function ConversationsPanel({ open, onClose, currentId, onNew }: 
               const last = lastMessages?.byConv.get(c.id!);
               const n = lastMessages?.counts.get(c.id!) ?? 0;
               return (
-                <li key={c.id} className={`flex items-start gap-2 px-4 py-3 ${c.id === currentId ? "bg-brand-50" : ""}`}>
+                <li key={c.id} className={`flex items-center px-4 py-3 ${c.id === currentId ? "bg-brand-50" : ""}`}>
                   <button onClick={() => openConv(c.id!)} className="min-w-0 flex-1 text-left text-sm">
                     <p className="flex items-center justify-between gap-2">
                       <span className="flex min-w-0 items-center gap-1.5 font-medium">
@@ -162,10 +162,10 @@ export default function ConversationsPanel({ open, onClose, currentId, onNew }: 
                       {n ? ` · ${n}` : ""}
                     </p>
                   </button>
-                  <button onClick={() => rename(c)} className="p-1 text-stone-400 hover:text-stone-700" aria-label={t("chat.rename")}>
+                  <button onClick={() => rename(c)} className="btn-icone -my-1 text-stone-500 hover:text-stone-700" aria-label={t("chat.rename")}>
                     <Pencil size={14} />
                   </button>
-                  <button onClick={() => remove(c)} className="p-1 text-stone-400 hover:text-red-600" aria-label={t("chat.delete")}>
+                  <button onClick={() => remove(c)} className="btn-icone -my-1 -mr-3 text-stone-500 hover:text-red-600" aria-label={t("chat.delete")}>
                     <Trash2 size={14} />
                   </button>
                 </li>

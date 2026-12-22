@@ -1,6 +1,5 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { z } from "zod";
 import { registerSW } from "virtual:pwa-register";
 import "./index.css";
 import App from "./App";
@@ -16,8 +15,6 @@ setReplyAwayListener((id, text, error) => void notifyReplyReady(id, text, error)
 registerSW({ immediate: true, onNeedReload: onNewVersion, onRegisterError: (e) => logError("sw.register", e) });
 // Os dados só existem neste aparelho: pede ao navegador para não apagá-los quando faltar espaço.
 void navigator.storage?.persist?.().catch(() => false);
-// O zod compila validadores com eval, que a política de segurança da página bloqueia.
-z.config({ jitless: true });
 watchStaleChunks();
 
 createRoot(document.getElementById("root")!).render(

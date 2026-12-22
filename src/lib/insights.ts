@@ -2,6 +2,7 @@ import { isAgua, isCafe, type Activity, type Combinados, type Meal, type Measure
 import { addDays, lastDays } from "./dates";
 import { ritmoSemanalPct, tendencia, umPorDia } from "./body";
 import { somarRefeicoes } from "./diary";
+import { num } from "./format";
 
 export interface Insight {
   nivel: "positivo" | "atencao" | "info";
@@ -50,7 +51,7 @@ export function gerarInsights(i: InsightInput): Insight[] {
       const aguaDias = dias.filter((d) => d !== i.hoje).map((d) => i.water7.filter((w) => w.date === d && isAgua(w)).reduce((s, w) => s + w.ml, 0)).filter((v) => v > 0);
       if (aguaDias.length >= 3) {
         const media = aguaDias.reduce((a, b) => a + b, 0) / aguaDias.length;
-        if (media < c.aguaMl * 0.7) out.push({ nivel: "atencao", texto: `Água média de ${Math.round(media)} ml/dia, abaixo de 70% da meta de ${c.aguaMl} ml.` });
+        if (media < c.aguaMl * 0.7) out.push({ nivel: "atencao", texto: `Água média de ${num(Math.round(media))} ml/dia, abaixo de 70% da meta de ${num(c.aguaMl)} ml.` });
       }
     }
   }
@@ -73,12 +74,12 @@ export function gerarInsights(i: InsightInput): Insight[] {
     if (t && obj) {
       const pct = ritmoSemanalPct(t.porSemana, peso);
       if (obj === "emagrecer") {
-        if (t.porSemana > 0.1) out.push({ nivel: "atencao", texto: `Peso em tendência de alta (+${t.porSemana} kg/semana) com objetivo de emagrecer. Vale revisar o saldo com o coach.` });
-        else if (pct <= -1.2) out.push({ nivel: "atencao", texto: `Perda de ${Math.abs(pct)}% do peso por semana, acima do ritmo seguro (0,5 a 1%). Risco de perder massa magra.` });
-        else if (pct <= -0.4) out.push({ nivel: "positivo", texto: `Perdendo ${Math.abs(t.porSemana)} kg/semana (${Math.abs(pct)}% do peso): ritmo saudável.` });
+        if (t.porSemana > 0.1) out.push({ nivel: "atencao", texto: `Peso em tendência de alta (+${num(t.porSemana)} kg/semana) com objetivo de emagrecer. Vale revisar o saldo com o coach.` });
+        else if (pct <= -1.2) out.push({ nivel: "atencao", texto: `Perda de ${num(Math.abs(pct))}% do peso por semana, acima do ritmo seguro (0,5 a 1%). Risco de perder massa magra.` });
+        else if (pct <= -0.4) out.push({ nivel: "positivo", texto: `Perdendo ${num(Math.abs(t.porSemana))} kg/semana (${num(Math.abs(pct))}% do peso): ritmo saudável.` });
       } else if (obj === "ganhar_massa") {
-        if (t.porSemana < -0.1) out.push({ nivel: "atencao", texto: `Peso caindo ${Math.abs(t.porSemana)} kg/semana com objetivo de ganhar massa. Confira se está fechando as calorias.` });
-        else if (pct >= 0.6) out.push({ nivel: "atencao", texto: `Ganho de ${pct}% do peso por semana, acima do ideal para ganho de massa com pouca gordura (0,25 a 0,5%).` });
+        if (t.porSemana < -0.1) out.push({ nivel: "atencao", texto: `Peso caindo ${num(Math.abs(t.porSemana))} kg/semana com objetivo de ganhar massa. Confira se está fechando as calorias.` });
+        else if (pct >= 0.6) out.push({ nivel: "atencao", texto: `Ganho de ${num(pct)}% do peso por semana, acima do ideal para ganho de massa com pouca gordura (0,25 a 0,5%).` });
       }
     }
     const ultimo = serie.at(-1)!.date;

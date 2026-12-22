@@ -1,3 +1,4 @@
+import { num } from "../lib/format";
 import { useEffect, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { Plus, Search, X } from "lucide-react";
@@ -18,7 +19,7 @@ export function ListaItens({ itens, onChange }: { itens: ItemEdit[]; onChange: (
             <div className="min-w-0 flex-1">
               <p className="line-clamp-2">{e.base.nome}</p>
               <p className="text-xs text-stone-500">
-                {item ? `${item.kcal} kcal · P ${String(item.proteinaG).replace(".", ",")} g` : "Informe a quantidade"}
+                {item ? `${num(item.kcal)} kcal · P ${num(item.proteinaG)} g` : "Informe a quantidade"}
                 {e.dica && !e.editado ? ` · ${e.dica}` : ""}
               </p>
             </div>
@@ -29,7 +30,7 @@ export function ListaItens({ itens, onChange }: { itens: ItemEdit[]; onChange: (
               onValue={(valor) => onChange(itens.map((x, j) => (j === i ? { ...x, valor, editado: true } : x)))}
             />
             <span className="max-w-14 min-w-3 shrink-0 truncate text-xs text-stone-500">{unidade}</span>
-            <button type="button" onClick={() => onChange(itens.filter((_, j) => j !== i))} className="shrink-0 p-2 text-stone-400 hover:text-red-600" aria-label={`Tirar ${e.base.nome}`}>
+            <button type="button" onClick={() => onChange(itens.filter((_, j) => j !== i))} className="btn-icone -mr-3 text-stone-500 hover:text-red-600" aria-label={`Tirar ${e.base.nome}`}>
               <X size={16} />
             </button>
           </li>
@@ -68,7 +69,7 @@ export function BuscaAlimento({ onAdd, comReceitas = false, autoFocus = false }:
   return (
     <div>
       <div className="relative">
-        <Search size={16} className="absolute top-3 left-3 text-stone-400" />
+        <Search size={16} className="absolute top-3 left-3 text-stone-500" />
         <Input className="pl-9" type="search" placeholder="Ex.: arroz cozido, ovo, banana" aria-label="Buscar alimento" value={q} onChange={(e) => setQ(e.target.value)} autoFocus={autoFocus} />
       </div>
       {hits && (
@@ -79,7 +80,7 @@ export function BuscaAlimento({ onAdd, comReceitas = false, autoFocus = false }:
               <Linha
                 key={`r${r.id}`}
                 titulo={r.nome}
-                detalhe={`Receita · ${p.kcal} kcal por porção`}
+                detalhe={`Receita · ${num(p.kcal)} kcal por porção`}
                 onClick={() => {
                   onAdd(editar(p));
                   setQ("");

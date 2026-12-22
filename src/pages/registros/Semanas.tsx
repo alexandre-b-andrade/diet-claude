@@ -22,7 +22,7 @@ export default function Semanas() {
             <h3 className="text-sm font-semibold">
               {formatDateKey(r.semanaInicio, { day: "2-digit", month: "short" })} a {formatDateKey(r.semanaFim, { day: "2-digit", month: "short", year: "numeric" })}
             </h3>
-            <button onClick={() => confirm("Remover fechamento?") && db.reviews.delete(r.id!)} className="text-stone-400 hover:text-red-600" aria-label="Remover">
+            <button onClick={() => confirm("Remover fechamento?") && db.reviews.delete(r.id!)} className="text-stone-500 hover:text-red-600" aria-label="Remover">
               <Trash2 size={14} />
             </button>
           </div>

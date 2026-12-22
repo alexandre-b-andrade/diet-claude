@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { num } from "../lib/format";
 import { db, isAgua, isCafe, type Meal, type MealItem } from "../lib/db";
 import { nowTime, todayKey } from "../lib/dates";
 import { resumoDia, somarItens, somarRefeicoes } from "../lib/diary";
@@ -75,7 +76,7 @@ export const registrarRefeicao = tool({
     const doDia = await db.meals.where("date").equals(meal.date).sortBy("hora");
     return {
       result: JSON.stringify({ ok: true, id, refeicao: { ...meal, id }, totaisDoDia: somarRefeicoes(doDia) }),
-      summary: `Refeição registrada: ${meal.refeicao} · ${t.kcal} kcal, ${t.proteinaG} g proteína`,
+      summary: `Refeição registrada: ${meal.refeicao} · ${num(t.kcal)} kcal, ${num(t.proteinaG)} g proteína`,
     };
   },
 });
@@ -253,7 +254,7 @@ export const salvarPorcao = tool({
   }),
   async run(input) {
     await definirPorcao(input.alimento, input.gramas, input.medida ?? undefined);
-    return { result: JSON.stringify({ ok: true }), summary: `Porção salva: ${input.alimento} · ${input.gramas} g` };
+    return { result: JSON.stringify({ ok: true }), summary: `Porção salva: ${input.alimento} · ${num(input.gramas)} g` };
   },
 });
 
@@ -271,7 +272,7 @@ export const salvarReceita = tool({
     const receita = { ...(igual ?? { createdAt: agora }), nome: input.nome.trim(), porcoes: input.porcoes, itens: input.itens.map(toItem), updatedAt: agora };
     await db.recipes.put(receita);
     const p = porcaoDaReceita(receita);
-    return { result: JSON.stringify({ ok: true, porPorcao: p }), summary: `Receita ${igual ? "atualizada" : "salva"}: ${receita.nome} · ${p.kcal} kcal por porção` };
+    return { result: JSON.stringify({ ok: true, porPorcao: p }), summary: `Receita ${igual ? "atualizada" : "salva"}: ${receita.nome} · ${num(p.kcal)} kcal por porção` };
   },
 });
 
@@ -296,7 +297,7 @@ export const registrarAgua = tool({
     const date = input.date ?? todayKey();
     await db.water.add({ date, ml: input.ml, createdAt: Date.now() });
     const total = (await db.water.where("date").equals(date).toArray()).filter(isAgua).reduce((s, w) => s + w.ml, 0);
-    return { result: JSON.stringify({ ok: true, totalDoDiaMl: total }), summary: `Água registrada: +${input.ml} ml (total ${total} ml)` };
+    return { result: JSON.stringify({ ok: true, totalDoDiaMl: total }), summary: `Água registrada: +${num(input.ml)} ml (total ${num(total)} ml)` };
   },
 });
 
@@ -309,7 +310,7 @@ export const registrarCafe = tool({
     const ml = input.ml ?? 150;
     await db.water.add({ date, ml, tipo: "cafe", createdAt: Date.now() });
     const cafes = (await db.water.where("date").equals(date).toArray()).filter(isCafe);
-    return { result: JSON.stringify({ ok: true, xicarasHoje: cafes.length, mlHoje: cafes.reduce((s, w) => s + w.ml, 0) }), summary: `Café registrado: ${cafes.length}ª xícara (${ml} ml)` };
+    return { result: JSON.stringify({ ok: true, xicarasHoje: cafes.length, mlHoje: cafes.reduce((s, w) => s + w.ml, 0) }), summary: `Café registrado: ${cafes.length}ª xícara (${num(ml)} ml)` };
   },
 });
 

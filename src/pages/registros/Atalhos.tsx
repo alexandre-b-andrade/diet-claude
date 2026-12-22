@@ -1,3 +1,4 @@
+import { num } from "../../lib/format";
 import { useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { Link } from "react-router-dom";
@@ -20,7 +21,7 @@ export default function Atalhos() {
 }
 
 const Icone = ({ rotulo, onClick, children }: { rotulo: string; onClick: () => void; children: React.ReactNode }) => (
-  <button type="button" onClick={onClick} className="shrink-0 p-2 text-stone-400 hover:text-stone-700" aria-label={rotulo}>
+  <button type="button" onClick={onClick} className="btn-icone text-stone-500 hover:text-stone-700" aria-label={rotulo}>
     {children}
   </button>
 );
@@ -39,7 +40,7 @@ function Receitas() {
                 <Link to={`/rapido?receita=${r.id}`} className="min-w-0 flex-1 py-1">
                   <p>{r.nome}</p>
                   <p className="text-xs text-stone-500">
-                    {p.kcal} kcal e {String(p.proteinaG).replace(".", ",")} g de proteína por porção · rende {String(r.porcoes).replace(".", ",")}
+                    {num(p.kcal)} kcal e {num(p.proteinaG)} g de proteína por porção · rende {num(r.porcoes)}
                   </p>
                 </Link>
                 <Icone rotulo={`Editar ${r.nome}`} onClick={() => setForm(r)}>
@@ -98,7 +99,7 @@ function ReceitaForm({ receita, onClose }: { receita?: Recipe; onClose: () => vo
       </label>
       {finais.length > 0 && (
         <p className="text-sm">
-          Total {total.kcal} kcal{porcoes ? ` · ${Math.round(total.kcal / porcoes)} kcal por porção` : ""}
+          Total {num(total.kcal)} kcal{porcoes ? ` · ${num(Math.round(total.kcal / porcoes))} kcal por porção` : ""}
         </p>
       )}
       {erro && (
@@ -128,7 +129,7 @@ function Favoritas() {
                 <p>{f.nome}</p>
                 <p className="text-xs text-stone-500">
                   {f.refeicao ? `${f.refeicao} · ` : ""}
-                  {somarItens(f.itens).kcal} kcal
+                  {num(somarItens(f.itens).kcal)} kcal
                 </p>
               </Link>
               <Icone
@@ -169,7 +170,7 @@ function Porcoes() {
                 <p>{p.nome}</p>
                 <p className="text-xs text-stone-500">{p.origem === "definida" ? `definida por você${p.medida ? ` · ${p.medida}` : ""}` : `aprendida em ${p.n} registros`}</p>
               </div>
-              <span className="font-medium">{String(p.gramas).replace(".", ",")} g</span>
+              <span className="font-medium">{num(p.gramas)} g</span>
               {p.origem === "definida" && (
                 <Icone rotulo={`Apagar porção de ${p.nome}`} onClick={() => void db.portions.delete(chaveAlimento(p.nome))}>
                   <Trash2 size={16} />

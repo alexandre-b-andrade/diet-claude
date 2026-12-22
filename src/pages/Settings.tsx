@@ -10,6 +10,7 @@ import { backupSize, deleteSnapshot, getSnapshot, isDemoActive, PRE_DEMO, saveSn
 import { useRef } from "react";
 import { MODELS, cacheSavingsUsd, formatBrl, formatUsd, type ModelId } from "../lib/pricing";
 import { COACH_TONES, isAdvanced, setAdvanced, useSettings } from "../lib/settings";
+import { num } from "../lib/format";
 import { useT } from "../i18n";
 import InstallCard from "../components/InstallCard";
 import Diagnostics from "../components/Diagnostics";
@@ -244,6 +245,23 @@ export default function SettingsPage() {
             </div>
           </Card>
 
+          <Card title="Aparência">
+            <div className="flex gap-2 text-sm" role="group" aria-label="Tema">
+              {(
+                [
+                  ["auto", "Automático"],
+                  ["claro", "Claro"],
+                  ["escuro", "Escuro"],
+                ] as const
+              ).map(([id, nome]) => (
+                <button key={id} type="button" aria-pressed={settings.theme === id} onClick={() => update({ theme: id })} className={`min-h-11 flex-1 rounded-xl px-3 ${settings.theme === id ? "bg-brand-700 font-medium text-white" : "bg-stone-100 text-stone-700"}`}>
+                  {nome}
+                </button>
+              ))}
+            </div>
+            <p className="mt-2 text-xs text-stone-500">Automático segue o tema do celular.</p>
+          </Card>
+
           <Card title="Tom do coach">
             <div className="space-y-2">
               {COACH_TONES.map((tone) => (
@@ -268,7 +286,7 @@ export default function SettingsPage() {
 
           {advanced && (
           <Card title={t("settings.usda")}>
-            <label className="flex items-center gap-2 text-sm">
+            <label className="flex min-h-11 items-center gap-2 text-sm">
               <input type="checkbox" checked={settings.usdaEnabled} onChange={(e) => update({ usdaEnabled: e.target.checked })} />
               {t("settings.usdaEnable")}
             </label>
@@ -304,7 +322,7 @@ export default function SettingsPage() {
                     <span className="font-medium">{m.label}</span>
                     <span className="block text-stone-600">{m.description}</span>
                     <span className="block text-xs text-stone-500">
-                      US$ {m.input} entrada / US$ {m.output} saída por milhão de tokens
+                      US$ {num(m.input)} entrada / US$ {num(m.output)} saída por milhão de tokens
                     </span>
                   </span>
                 </label>
@@ -324,13 +342,13 @@ export default function SettingsPage() {
               <dt className="text-stone-500">Total</dt>
               <dd className="text-right">{formatUsd(sum(allUsage))}</dd>
               <dt className="text-stone-500">Tokens (total)</dt>
-              <dd className="text-right">{tokens(allUsage).toLocaleString("pt-BR")}</dd>
+              <dd className="text-right">{num(tokens(allUsage))}</dd>
             </dl>
             {cacheStats.total > 0 && (
               <div className="mt-3 rounded-xl bg-stone-50 p-3 text-xs text-stone-600">
                 <p>
-                  <strong className="text-stone-800">Cache de prompt este mês:</strong> {cacheStats.pct}% dos tokens de entrada vieram do cache ({cacheStats.read.toLocaleString("pt-BR")} lidos,{" "}
-                  {cacheStats.write.toLocaleString("pt-BR")} gravados, {cacheStats.fresh.toLocaleString("pt-BR")} novos).
+                  <strong className="text-stone-800">Cache de prompt este mês:</strong> {cacheStats.pct}% dos tokens de entrada vieram do cache ({num(cacheStats.read)} lidos,{" "}
+                  {num(cacheStats.write)} gravados, {num(cacheStats.fresh)} novos).
                 </p>
                 <p className="mt-1">Economia estimada: {formatUsd(cacheStats.savings)} em relação a reprocessar tudo.</p>
               </div>
@@ -397,7 +415,7 @@ export default function SettingsPage() {
                 Trocar
               </Button>
             </div>
-            <label className="mt-3 flex items-center gap-2 text-sm">
+            <label className="mt-1 flex min-h-11 items-center gap-2 text-sm">
               <input
                 type="checkbox"
                 checked={settings.rememberKey}
@@ -411,7 +429,7 @@ export default function SettingsPage() {
           </Card>
 
           <Card title={t("settings.reminders")}>
-            <label className="flex items-center gap-2 text-sm">
+            <label className="flex min-h-11 items-center gap-2 text-sm">
               <input type="checkbox" checked={rem.enabled} onChange={(e) => update({ reminders: { ...rem, enabled: e.target.checked } })} />
               Ativar lembretes
             </label>
@@ -424,7 +442,7 @@ export default function SettingsPage() {
                       <button
                         key={i}
                         onClick={() => update({ reminders: { ...rem, pesagemDias: rem.pesagemDias.includes(i) ? rem.pesagemDias.filter((x) => x !== i) : [...rem.pesagemDias, i].sort() } })}
-                        className={`h-8 w-8 rounded-full text-xs ${rem.pesagemDias.includes(i) ? "bg-brand-700 text-white" : "bg-stone-100 text-stone-600"}`}
+                        className={`h-10 w-10 rounded-full text-xs ${rem.pesagemDias.includes(i) ? "bg-brand-700 text-white" : "bg-stone-100 text-stone-600"}`}
                       >
                         {d}
                       </button>
@@ -436,7 +454,7 @@ export default function SettingsPage() {
                   <p className="mb-1 text-xs text-stone-500">Cintura (um dia por semana)</p>
                   <div className="flex items-center gap-1">
                     <select
-                      className="rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm"
+                      className="min-h-11 rounded-xl border border-stone-300 bg-white px-3 text-sm"
                       value={rem.cinturaDia ?? ""}
                       onChange={(e) => update({ reminders: { ...rem, cinturaDia: e.target.value === "" ? null : Number(e.target.value) } })}
                     >
@@ -456,7 +474,7 @@ export default function SettingsPage() {
                     {rem.refeicoesHoras.map((h, i) => (
                       <span key={i} className="flex items-center gap-1">
                         <Input type="time" className="w-28" value={h} onChange={(e) => update({ reminders: { ...rem, refeicoesHoras: rem.refeicoesHoras.map((x, j) => (j === i ? e.target.value : x)) } })} />
-                        <button className="text-stone-400" onClick={() => update({ reminders: { ...rem, refeicoesHoras: rem.refeicoesHoras.filter((_, j) => j !== i) } })} aria-label="Remover">
+                        <button className="btn-icone text-stone-500" onClick={() => update({ reminders: { ...rem, refeicoesHoras: rem.refeicoesHoras.filter((_, j) => j !== i) } })} aria-label="Remover">
                           ×
                         </button>
                       </span>
