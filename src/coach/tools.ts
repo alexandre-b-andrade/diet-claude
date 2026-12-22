@@ -7,6 +7,7 @@ import {
   type Combinados,
   type Profile,
 } from "../lib/db";
+import { analisarGasto } from "../lib/gasto";
 import { KCAL_MIN, LIMITES } from "../lib/limits";
 import { calcularMetas, idadeAnos } from "../lib/metas";
 import { dataStr, faixa, naoNeg } from "./schema";
@@ -84,7 +85,7 @@ export const atualizarPerfil = tool({
 export const calcularMetasTool = tool({
   name: "calcular_metas",
   description:
-    "Calcula TMB (Mifflin-St Jeor ou TMB medida), gasto total, meta calórica, proteína e faixas de carboidrato e gordura a partir do perfil gravado. Use antes de propor Combinados. Pode receber um ajuste calórico diferente do padrão (-500 emagrecer, 0 manter, +300 ganhar massa, -250 saúde).",
+    "Calcula TMB (Mifflin-St Jeor ou TMB medida), gasto total, meta calórica, proteína e faixas de carboidrato e gordura a partir do perfil gravado. Quando o app já mediu o gasto real com confiança, usa esse valor no lugar da fórmula e desconta da meta a média das kcal extras de treino (descontoTreinoKcal). Use antes de propor Combinados. Pode receber um ajuste calórico diferente do padrão (-500 emagrecer, 0 manter, +300 ganhar massa, -250 saúde).",
   schema: z.object({
     ajusteKcal: opt(z.number().describe("Déficit (negativo) ou superávit (positivo) em kcal/dia")),
   }),
@@ -103,7 +104,9 @@ export const calcularMetasTool = tool({
         summary: `Metas não calculadas: faltam ${faltam.join(", ")}`,
       };
     }
+    const { gastoParaMetasKcal, usaReal, formulaKcal, extraTreinoKcal } = await analisarGasto();
     const metas = calcularMetas({
+      ...(usaReal ? { gastoMedidoKcal: gastoParaMetasKcal, extraTreinoMedioKcal: extraTreinoKcal } : {}),
       sexo: p.sexo!,
       pesoKg: p.pesoAtualKg!,
       alturaCm: p.alturaCm!,
@@ -115,7 +118,7 @@ export const calcularMetasTool = tool({
       ajusteKcal: input.ajusteKcal ?? undefined,
     });
     return {
-      result: JSON.stringify({ ok: true, idade: idadeAnos(p.nascimento!), ...metas }),
+      result: JSON.stringify({ ok: true, idade: idadeAnos(p.nascimento!), ...metas, origemDoGasto: usaReal ? "medido pelo app (diário e peso)" : "fórmula", ...(usaReal ? { gastoPelaFormulaKcal: formulaKcal, descontoTreinoKcal: extraTreinoKcal } : {}) }),
       summary: `Metas calculadas: ${metas.metaKcal} kcal, ${metas.metaProteinaG} g proteína`,
     };
   },
@@ -148,6 +151,7 @@ export const proporCombinados = tool({
   }),
   async run(input) {
     const anterior = await getCombinadosAtivos();
+    const { gastoParaMetasKcal } = await analisarGasto();
     const versao = (await db.combinados.count()) + 1;
     // A versão aprovada continua valendo até o usuário aprovar a nova proposta.
     await db.combinados.where("status").equals("proposto").modify({ status: "substituido" });
@@ -172,6 +176,7 @@ export const proporCombinados = tool({
       tom: input.tom,
       regras: input.regras,
       racional: input.racional,
+      gastoBaseKcal: gastoParaMetasKcal,
     };
     await db.combinados.add(novo);
     return {

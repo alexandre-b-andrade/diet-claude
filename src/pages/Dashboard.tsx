@@ -2,6 +2,7 @@ import { Suspense, lazy } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { Link } from "react-router-dom";
 import { Coffee, Droplets, MessageCircle, Zap } from "lucide-react";
+import GastoCard from "../components/GastoCard";
 import IntakeCard from "../components/IntakeCard";
 import InstallCard from "../components/InstallCard";
 import Insights from "../components/Insights";
@@ -225,6 +226,7 @@ export default function DashboardPage() {
           />
 
           {!onboardingPending && <Insights />}
+          {!onboardingPending && <GastoCard />}
           {!onboardingPending && <WeeklyReviewCard />}
 
           <Suspense fallback={<Card title="Tendências"><p className="text-sm text-stone-400">Carregando…</p></Card>}>

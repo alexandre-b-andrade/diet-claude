@@ -112,6 +112,8 @@ export interface Combinados {
   tom: "tecnico" | "direto" | "acolhedor";
   regras: string[];
   racional: string;
+  /** Gasto diário (kcal) em que a meta se baseou, para revisões futuras não descontarem duas vezes. */
+  gastoBaseKcal?: number;
 }
 
 export type Classificacao = "dentro" | "atencao" | "fora";
@@ -260,6 +262,8 @@ export interface DailyLog {
   date: string;
   sonoHoras?: number;
   passos?: number;
+  /** O usuário marcou que faltam refeições no diário deste dia: fica fora do cálculo do gasto real. */
+  diarioIncompleto?: boolean;
   notas?: string;
   updatedAt: number;
 }

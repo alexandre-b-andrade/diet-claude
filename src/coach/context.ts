@@ -3,6 +3,7 @@ import { addDays, todayKey } from "../lib/dates";
 import { calcularSaldo, resumoDia, somarItens, somarRefeicoes, type Saldo } from "../lib/diary";
 import { mediaMovel, projecao, tendencia, umPorDia } from "../lib/body";
 import { lerPorcoes, porcaoDaReceita, type PorcaoHabitual } from "../lib/quick";
+import { analisarGasto, gastoEmTexto } from "../lib/gasto";
 import { loadSettings } from "../lib/settings";
 
 /** Tudo o que o coach precisa saber além do prompt fixo. */
@@ -22,6 +23,8 @@ export interface CoachContext {
   /** Resumo textual de peso, medidas, bioimpedância, sono/passos e exames recentes. */
   corpo: string;
   documentos: UserDocument[];
+  /** Gasto calórico real medido pelo app, em texto. */
+  gasto: string;
   porcoes: PorcaoHabitual[];
   receitas: Recipe[];
   favoritas: FavoriteMeal[];
@@ -32,7 +35,7 @@ export interface CoachContext {
 export async function loadCoachContext(): Promise<CoachContext> {
   const hoje = todayKey();
   const ontem = addDays(hoje, -1);
-  const [profile, combinados, pendentes, refeicoesHoje, aguaHoje, refeicoesOntem, aguaOntem, treinosHoje, corpo, documentos, porcoes, receitas, favoritas] = await Promise.all([
+  const [profile, combinados, pendentes, refeicoesHoje, aguaHoje, refeicoesOntem, aguaOntem, treinosHoje, corpo, documentos, porcoes, receitas, favoritas, gasto] = await Promise.all([
     getProfile(),
     getCombinadosAtivos(),
     getCombinadosPendentes(),
@@ -46,6 +49,7 @@ export async function loadCoachContext(): Promise<CoachContext> {
     lerPorcoes(),
     db.recipes.toArray(),
     db.favorites.toArray(),
+    analisarGasto(hoje),
   ]);
   const aguaHojeMl = aguaHoje.filter(isAgua).reduce((s, w) => s + w.ml, 0);
   const cafes = aguaHoje.filter(isCafe);
@@ -67,6 +71,7 @@ export async function loadCoachContext(): Promise<CoachContext> {
     treinosHoje,
     corpo,
     documentos: documentos.sort((a, b) => b.createdAt - a.createdAt),
+    gasto: gastoEmTexto(gasto),
     porcoes,
     receitas,
     favoritas,
@@ -149,7 +154,8 @@ export async function resumoCorpo(hoje: string): Promise<string> {
     linhas.push(`Bioimpedância: ${bio.slice(-3).map((b) => `${b.date}: ${fmt(b)}`).join(" | ")}`);
   }
   if (treinos7.length) linhas.push(`Treinos (7 dias): ${treinos7.map((a) => `${a.date.slice(5)} ${a.tipo} ${a.duracaoMin}min ${a.intensidade}`).join("; ")}`);
-  if (daily.length) linhas.push(`Sono/passos (7 dias): ${daily.map((d) => `${d.date.slice(5)}: ${d.sonoHoras != null ? `${d.sonoHoras}h` : "-"} / ${d.passos != null ? `${d.passos} passos` : "-"}`).join("; ")}`);
+  const comDados = daily.filter((d) => d.sonoHoras != null || d.passos != null);
+  if (comDados.length) linhas.push(`Sono/passos (7 dias): ${comDados.map((d) => `${d.date.slice(5)}: ${d.sonoHoras != null ? `${d.sonoHoras}h` : "-"} / ${d.passos != null ? `${d.passos} passos` : "-"}`).join("; ")}`);
   if (labs.length) {
     const porExame = new Map<string, typeof labs>();
     for (const l of labs) porExame.set(l.exame, [...(porExame.get(l.exame) ?? []), l]);
