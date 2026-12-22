@@ -1,14 +1,15 @@
 import { useCallback } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import type { Attachment } from "../lib/attachments";
-import { describeError, runTurn, userContent, type HistoryTurn } from "../lib/claude";
+import { ABORTED, describeError, runTurn, userContent } from "../lib/claude";
+import { avisoDeParada, buildHistory } from "../lib/history";
 import { db, type ChatMessage, type Conversation } from "../lib/db";
-import { estimateCostUsd } from "../lib/pricing";
+import { estimateCostUsd, type TokenUsage } from "../lib/pricing";
 import { summarizeMessages } from "../lib/summarize";
 import { logError } from "../lib/diag";
 import { maybeAskNotificationPermission } from "../lib/notify";
 import { getApiKey, loadSettings, useSettings } from "../lib/settings";
-import { beginRun, endRun, isRunning, setRunError, stopRun, updateRun, useRun, type StreamingState } from "../lib/coachRuns";
+import { beginRun, endRun, isRunning, lastAttachments, setRunError, stopRun, updateRun, useRun, type StreamingState } from "../lib/coachRuns";
 import { buildPrompt, type CoachMode } from "../coach/systemPrompt";
 import { loadCoachContext } from "../coach/context";
 import { COACH_TOOLS, ONBOARDING_TOOLS } from "../coach/toolsets";
@@ -78,11 +79,30 @@ export function useCoachChat(conversationId: number | undefined, mode: CoachMode
   );
 
   const run = useCallback((convId: number) => runCoachTurn(convId, mode), [mode]);
+  /** Refaz a última resposta, com a mesma foto ou PDF se ainda estiver na memória. */
+  const retry = useCallback(() => {
+    if (conversationId !== undefined) void runCoachTurn(conversationId, mode, lastAttachments(conversationId));
+  }, [conversationId, mode]);
   const stop = useCallback(() => {
     if (conversationId !== undefined) stopRun(conversationId);
   }, [conversationId]);
 
-  return { messages, streaming, error, send, run, stop, ready: Boolean(apiKey) };
+  return { messages, streaming, error, send, run, retry, stop, ready: Boolean(apiKey) };
+}
+
+/** Grava a resposta, a menos que a conversa tenha sido apagada enquanto ela era gerada. */
+async function saveReply(m: ChatMessage) {
+  await db.transaction("rw", db.conversations, db.messages, async () => {
+    if (!(await db.conversations.get(m.conversationId))) return;
+    await db.messages.add(m);
+    await db.conversations.update(m.conversationId, { updatedAt: m.createdAt });
+  });
+}
+
+const NO_USAGE: TokenUsage = { inputTokens: 0, outputTokens: 0, cacheWriteTokens: 0, cacheReadTokens: 0 };
+
+async function saveUsage(model: string, usage: TokenUsage) {
+  await db.usage.add({ createdAt: Date.now(), model, ...usage, costUsd: estimateCostUsd(model, usage) });
 }
 
 /**
@@ -92,11 +112,14 @@ export function useCoachChat(conversationId: number | undefined, mode: CoachMode
 export async function runCoachTurn(convId: number, mode: CoachMode, attachments: Attachment[] = []): Promise<void> {
   const apiKey = getApiKey();
   if (!apiKey) return;
-  const controller = beginRun(convId);
+  const controller = beginRun(convId, attachments);
   if (!controller) return; // já em andamento
   const state: StreamingState = { text: "", toolEvents: [] };
+  const model = loadSettings().model;
+  let usage = NO_USAGE;
+  let usageSaved = false;
   try {
-    const all = (await db.messages.where("conversationId").equals(convId).sortBy("createdAt")).filter((m) => !m.error);
+    const all = await db.messages.where("conversationId").equals(convId).sortBy("createdAt");
     const conv = await db.conversations.get(convId);
     let summary = conv?.summary;
     let stored = all.filter((m) => !conv?.summarizedUntilId || (m.id ?? 0) > conv.summarizedUntilId);
@@ -104,24 +127,16 @@ export async function runCoachTurn(convId: number, mode: CoachMode, attachments:
       // Resume o excedente com Haiku e guarda na conversa; falha aqui não impede a resposta.
       const antigas = stored.slice(0, stored.length - KEEP_RECENT);
       try {
-        const r = await summarizeMessages(apiKey, summary, antigas);
+        const r = await summarizeMessages(apiKey, summary, antigas.filter((m) => !m.error));
         summary = r.text;
         await db.conversations.update(convId, { summary, summarizedUntilId: antigas.at(-1)!.id });
-        await db.usage.add({
-          createdAt: Date.now(),
-          model: "claude-haiku-5-5",
-          inputTokens: r.usage.inputTokens,
-          outputTokens: r.usage.outputTokens,
-          cacheWriteTokens: 0,
-          cacheReadTokens: 0,
-          costUsd: estimateCostUsd("claude-haiku-5-5", { inputTokens: r.usage.inputTokens, outputTokens: r.usage.outputTokens, cacheWriteTokens: 0, cacheReadTokens: 0 }),
-        });
+        await saveUsage("claude-haiku-5-5", { ...NO_USAGE, ...r.usage });
         stored = stored.slice(-KEEP_RECENT);
       } catch {
         stored = stored.slice(-HISTORY_LIMIT);
       }
     }
-    const history = mergeTurns(stored);
+    const history = buildHistory(stored);
     // Anexos só vão na mensagem atual (a última do usuário); o arquivo não é persistido.
     if (attachments.length && history.length) {
       const last = history[history.length - 1];
@@ -131,7 +146,7 @@ export async function runCoachTurn(convId: number, mode: CoachMode, attachments:
     const context = await loadCoachContext();
     const result = await runTurn({
       apiKey,
-      model: loadSettings().model,
+      model,
       prompt: buildPrompt(mode, context, new Date(), summary),
       history,
       tools: mode === "onboarding" ? ONBOARDING_TOOLS : COACH_TOOLS,
@@ -144,29 +159,33 @@ export async function runCoachTurn(convId: number, mode: CoachMode, attachments:
         state.toolEvents.push(ev);
         updateRun(convId, state);
       },
+      onUsage: (u) => {
+        usage = u;
+      },
     });
-    await db.messages.add({
-      conversationId: convId,
-      role: "assistant",
-      content: result.text,
-      toolEvents: result.toolEvents,
-      createdAt: Date.now(),
-    });
-    await db.conversations.update(convId, { updatedAt: Date.now() });
-    await db.usage.add({
-      createdAt: Date.now(),
-      model: result.servedBy,
-      ...result.usage,
-      costUsd: estimateCostUsd(result.servedBy, result.usage),
-    });
-    endRun(convId, result.stopReason === "refusal" ? "O modelo recusou responder a esta mensagem." : null, result.text);
+    usageSaved = true;
+    await saveUsage(result.servedBy, result.usage);
+
+    let aviso = avisoDeParada(result.stopReason);
+    let content = result.text.trim();
+    if (!content && !aviso) {
+      // O modelo encerrou só com ferramentas: mostra o que foi feito em vez de um balão vazio.
+      if (result.toolEvents.length) content = "Pronto, está registrado.";
+      else aviso = "O coach não devolveu nenhum texto. Tente de novo.";
+    }
+    // Com `error`, a resposta aparece na tela mas não volta para o modelo como histórico.
+    const falhou = Boolean(aviso) && (!content || result.stopReason === "refusal");
+    if (content || result.toolEvents.length) {
+      await saveReply({ conversationId: convId, role: "assistant", content, toolEvents: result.toolEvents, createdAt: Date.now(), ...(falhou ? { error: aviso! } : {}) });
+    }
+    endRun(convId, aviso, content);
   } catch (err) {
-    logError("coach.run", err);
     const msg = describeError(err);
-    if (state.text) {
-      await db.messages
-        .add({ conversationId: convId, role: "assistant", content: state.text, toolEvents: state.toolEvents, createdAt: Date.now(), error: msg })
-        .catch(() => {});
+    if (msg !== ABORTED) logError("coach.run", err);
+    // As chamadas já concluídas nesta resposta foram cobradas.
+    if (!usageSaved && usage !== NO_USAGE) await saveUsage(model, usage).catch(() => {});
+    if (state.text || state.toolEvents.length) {
+      await saveReply({ conversationId: convId, role: "assistant", content: state.text, toolEvents: state.toolEvents, createdAt: Date.now(), error: msg }).catch(() => {});
     }
     endRun(convId, msg, state.text);
   }
@@ -176,17 +195,4 @@ export async function createConversation(kind: Conversation["kind"], title = kin
   const now = Date.now();
   const id = await db.conversations.add({ title, kind, createdAt: now, updatedAt: now });
   return id as number;
-}
-
-/** A API exige alternância user/assistant; junta mensagens consecutivas do mesmo papel. */
-function mergeTurns(history: ChatMessage[]): HistoryTurn[] {
-  const turns: HistoryTurn[] = [];
-  for (const m of history) {
-    const last = turns[turns.length - 1];
-    const content = m.attachments?.length ? `${m.content}\n[Anexos enviados: ${m.attachments.join(", ")}]` : m.content;
-    if (last && last.role === m.role && typeof last.content === "string") last.content += `\n\n${content}`;
-    else turns.push({ role: m.role, content });
-  }
-  while (turns.length && turns[0].role === "assistant") turns.shift();
-  return turns;
 }

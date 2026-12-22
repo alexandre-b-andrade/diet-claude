@@ -1,8 +1,10 @@
 import { useState, type FormEvent } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { Trash2 } from "lucide-react";
-import { Button, Card, Input } from "../../components/ui";
-import { db, upsertProfile, type Activity, type BioimpedanceEntry, type LabResult, type MedidaTipo } from "../../lib/db";
+import { Button, Card, DecimalInput, Input } from "../../components/ui";
+import { bioNoPerfil, medidaNoPerfil, medidaRemovida } from "../../lib/bodySync";
+import { LIMITES, dentroDe, type Faixa } from "../../lib/limits";
+import { db, type Activity, type BioimpedanceEntry, type LabResult, type MedidaTipo } from "../../lib/db";
 import { formatDateKey, todayKey } from "../../lib/dates";
 
 const MEDIDA_LABEL: Record<MedidaTipo, string> = {
@@ -30,19 +32,24 @@ export default function Corpo() {
 
 function MedidaRapida() {
   const [tipo, setTipo] = useState<MedidaTipo>("peso");
-  const [valor, setValor] = useState("");
+  const [valor, setValor] = useState<number | undefined>();
+  const [erro, setErro] = useState(false);
   const [date, setDate] = useState(todayKey());
   const [msg, setMsg] = useState<string | null>(null);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    const v = Number(valor.replace(",", "."));
-    if (!v) return;
+    const v = valor ?? NaN;
+    const faixa = tipo === "peso" ? LIMITES.peso : LIMITES.medidaCm;
+    setErro(!dentroDe(v, faixa));
+    if (!dentroDe(v, faixa)) {
+      setMsg(`Confira o valor: ${MEDIDA_LABEL[tipo]} deve ficar entre ${faixa[0]} e ${faixa[1]}.`);
+      return;
+    }
     await db.measurements.add({ date, tipo, valor: v, createdAt: Date.now() });
-    if (tipo === "peso" && date === todayKey()) await upsertProfile({ pesoAtualKg: v });
-    if (tipo === "cintura") await upsertProfile({ cinturaCm: v });
-    setMsg(`${MEDIDA_LABEL[tipo]}: ${v} registrado em ${formatDateKey(date)}.`);
-    setValor("");
+    if (tipo === "peso" || tipo === "cintura") await medidaNoPerfil(tipo, date, v);
+    setMsg(`${MEDIDA_LABEL[tipo]}: ${String(v).replace(".", ",")} registrado em ${formatDateKey(date)}.`);
+    setValor(undefined);
   }
 
   return (
@@ -55,41 +62,49 @@ function MedidaRapida() {
             </option>
           ))}
         </select>
-        <Input className="w-28" inputMode="decimal" placeholder={tipo === "peso" ? "kg" : "cm"} value={valor} onChange={(e) => setValor(e.target.value)} required />
-        <Input type="date" value={date} max={todayKey()} onChange={(e) => setDate(e.target.value)} />
+        <DecimalInput className="w-28" placeholder={tipo === "peso" ? "kg" : "cm"} value={valor} onValue={setValor} required />
+        <Input type="date" required value={date} max={todayKey()} onChange={(e) => setDate(e.target.value)} />
         <Button type="submit">Salvar</Button>
       </form>
-      {msg && <p className="mt-2 text-xs text-brand-700">{msg}</p>}
+      {msg && <p role="status" className={`mt-2 text-xs ${erro ? "text-red-600" : "text-brand-700"}`}>{msg}</p>}
       <p className="mt-2 text-xs text-stone-500">Pese-se nas mesmas condições (manhã, em jejum). O dashboard usa a média de 7 dias.</p>
     </Card>
   );
 }
 
-const BIO_FIELDS: { k: keyof BioimpedanceEntry; label: string }[] = [
-  { k: "pesoKg", label: "Peso (kg)" },
-  { k: "gorduraPct", label: "Gordura (%)" },
-  { k: "massaGordaKg", label: "Massa gorda (kg)" },
-  { k: "massaMagraKg", label: "Massa magra (kg)" },
-  { k: "massaMuscularKg", label: "Massa muscular (kg)" },
-  { k: "gorduraVisceral", label: "Gordura visceral" },
-  { k: "aguaPct", label: "Água (%)" },
-  { k: "tmbKcal", label: "TMB (kcal)" },
-  { k: "idadeMetabolica", label: "Idade metabólica" },
+const BIO_FIELDS: { k: keyof BioimpedanceEntry; label: string; faixa: Faixa }[] = [
+  { k: "pesoKg", label: "Peso (kg)", faixa: LIMITES.peso },
+  { k: "gorduraPct", label: "Gordura (%)", faixa: LIMITES.pct },
+  { k: "massaGordaKg", label: "Massa gorda (kg)", faixa: LIMITES.massaKg },
+  { k: "massaMagraKg", label: "Massa magra (kg)", faixa: LIMITES.massaKg },
+  { k: "massaMuscularKg", label: "Massa muscular (kg)", faixa: LIMITES.massaKg },
+  { k: "gorduraVisceral", label: "Gordura visceral", faixa: LIMITES.gorduraVisceral },
+  { k: "aguaPct", label: "Água (%)", faixa: LIMITES.pct },
+  { k: "tmbKcal", label: "TMB (kcal)", faixa: LIMITES.tmbKcal },
+  { k: "idadeMetabolica", label: "Idade metabólica", faixa: LIMITES.idadeMetabolica },
 ];
 
 function BioForm() {
   const [open, setOpen] = useState(false);
   const [f, setF] = useState<Partial<BioimpedanceEntry>>({ date: todayKey() });
-  const set = (k: keyof BioimpedanceEntry, v: string) => setF((x) => ({ ...x, [k]: k === "date" || k === "fonte" ? v : v === "" ? undefined : Number(v.replace(",", ".")) }));
+  const [erro, setErro] = useState<string | null>(null);
+  const set = (k: keyof BioimpedanceEntry, v: string | number | undefined) => setF((x) => ({ ...x, [k]: v }));
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    const date = f.date ?? todayKey();
+    const ruim = BIO_FIELDS.find(({ k, faixa }) => f[k] !== undefined && !dentroDe(f[k] as number, faixa));
+    if (ruim) return setErro(`Confira ${ruim.label}: deve ficar entre ${ruim.faixa[0]} e ${ruim.faixa[1]}.`);
+    if (!BIO_FIELDS.some(({ k }) => f[k] !== undefined)) return setErro("Preencha ao menos um valor.");
+    setErro(null);
+    const date = f.date || todayKey();
     const entry = Object.fromEntries(Object.entries(f).filter(([, v]) => v !== undefined && v !== "")) as Partial<BioimpedanceEntry>;
     await db.bioimpedance.add({ ...entry, date, createdAt: Date.now() });
-    if (entry.pesoKg) await db.measurements.add({ date, tipo: "peso", valor: entry.pesoKg, createdAt: Date.now(), notas: "bioimpedância" });
-    const { date: _d, fonte: _f, pesoKg, createdAt: _c, id: _i, ...bio } = entry;
-    await upsertProfile({ bioimpedancia: { data: date, ...bio }, ...(pesoKg ? { pesoAtualKg: pesoKg } : {}) });
+    if (entry.pesoKg) {
+      await db.measurements.add({ date, tipo: "peso", valor: entry.pesoKg, createdAt: Date.now(), notas: "bioimpedância" });
+      await medidaNoPerfil("peso", date, entry.pesoKg);
+    }
+    const { date: _d, fonte: _f, pesoKg: _p, createdAt: _c, id: _i, ...bio } = entry;
+    await bioNoPerfil(date, bio);
     setF({ date: todayKey() });
     setOpen(false);
   }
@@ -113,9 +128,10 @@ function BioForm() {
           {BIO_FIELDS.map(({ k, label }) => (
             <label key={k} className="text-xs text-stone-500">
               {label}
-              <Input inputMode="decimal" value={(f[k] as number | undefined) ?? ""} onChange={(e) => set(k, e.target.value)} />
+              <DecimalInput value={f[k] as number | undefined} onValue={(v) => set(k, v)} />
             </label>
           ))}
+          {erro && <p role="alert" className="col-span-2 text-xs text-red-600 sm:col-span-3">{erro}</p>}
           <Button type="submit" className="col-span-2 sm:col-span-3">
             Salvar bioimpedância
           </Button>
@@ -162,30 +178,37 @@ function TreinoForm() {
 function DiaForm() {
   const hoje = todayKey();
   const daily = useLiveQuery(() => db.daily.get(hoje), [hoje]);
-  const [sono, setSono] = useState("");
+  const [sono, setSono] = useState<number | undefined>();
   const [passos, setPassos] = useState("");
+  const [erro, setErro] = useState(false);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
+    const n = passos ? Number(passos.replace(/\D/g, "")) : undefined; // "10.000" = dez mil
+    const invalido = sono !== undefined && !dentroDe(sono, [0, 24]);
+    setErro(invalido);
+    if (invalido || (sono === undefined && n === undefined)) return;
     await db.daily.put({
+      ...daily,
       date: hoje,
-      sonoHoras: sono ? Number(sono.replace(",", ".")) : daily?.sonoHoras,
-      passos: passos ? Number(passos) : daily?.passos,
+      sonoHoras: sono ?? daily?.sonoHoras,
+      passos: n ?? daily?.passos,
       updatedAt: Date.now(),
     });
-    setSono("");
+    setSono(undefined);
     setPassos("");
   }
 
   return (
     <Card title="Sono e passos de hoje">
       <form onSubmit={submit} className="grid grid-cols-[1fr_1fr_auto] gap-2">
-        <Input inputMode="decimal" placeholder={daily?.sonoHoras != null ? `${daily.sonoHoras} h` : "horas de sono"} value={sono} onChange={(e) => setSono(e.target.value)} />
+        <DecimalInput placeholder={daily?.sonoHoras != null ? `${daily.sonoHoras} h` : "horas de sono"} value={sono} onValue={setSono} />
         <Input inputMode="numeric" placeholder={daily?.passos != null ? `${daily.passos} passos` : "passos"} value={passos} onChange={(e) => setPassos(e.target.value)} />
         <Button type="submit" variant="ghost">
           Salvar
         </Button>
       </form>
+      {erro && <p role="alert" className="mt-2 text-xs text-red-600">Sono deve ficar entre 0 e 24 horas.</p>}
     </Card>
   );
 }
@@ -196,7 +219,7 @@ function ExameForm() {
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (!f.exame || f.valor == null) return;
-    await db.labs.add({ date: f.date ?? todayKey(), exame: f.exame, valor: f.valor, unidade: f.unidade, referencia: f.referencia, createdAt: Date.now() });
+    await db.labs.add({ date: f.date || todayKey(), exame: f.exame, valor: f.valor, unidade: f.unidade, referencia: f.referencia, createdAt: Date.now() });
     setF({ date: todayKey() });
     setOpen(false);
   }
@@ -209,7 +232,7 @@ function ExameForm() {
       {open && (
         <form onSubmit={submit} className="mt-3 grid grid-cols-2 gap-2">
           <Input placeholder="Exame (ex.: glicemia)" value={f.exame ?? ""} onChange={(e) => setF({ ...f, exame: e.target.value })} required />
-          <Input inputMode="decimal" placeholder="Valor" value={f.valor ?? ""} onChange={(e) => setF({ ...f, valor: Number(e.target.value.replace(",", ".")) })} required />
+          <DecimalInput placeholder="Valor" value={f.valor} onValue={(valor) => setF({ ...f, valor })} required />
           <Input placeholder="Unidade (mg/dL)" value={f.unidade ?? ""} onChange={(e) => setF({ ...f, unidade: e.target.value })} />
           <Input placeholder="Referência (70–99)" value={f.referencia ?? ""} onChange={(e) => setF({ ...f, referencia: e.target.value })} />
           <Input type="date" value={f.date ?? ""} max={todayKey()} onChange={(e) => setF({ ...f, date: e.target.value })} />
@@ -230,7 +253,10 @@ function Historico() {
     <Card title="Histórico">
       <Section title="Medidas">
         {medidas?.map((m) => (
-          <Row key={m.id} left={`${formatDateKey(m.date)} · ${MEDIDA_LABEL[m.tipo].replace(/ \(.*\)/, "")}`} right={`${m.valor} ${m.tipo === "peso" ? "kg" : "cm"}`} onDelete={() => db.measurements.delete(m.id!)} />
+          <Row key={m.id} left={`${formatDateKey(m.date)} · ${MEDIDA_LABEL[m.tipo].replace(/ \(.*\)/, "")}`} right={`${m.valor} ${m.tipo === "peso" ? "kg" : "cm"}`} onDelete={async () => {
+            await db.measurements.delete(m.id!);
+            await medidaRemovida(m);
+          }} />
         ))}
       </Section>
       <Section title="Bioimpedância">
@@ -268,7 +294,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
-function Row({ left, right, onDelete }: { left: string; right: string; onDelete: () => void }) {
+function Row({ left, right, onDelete }: { left: string; right: string; onDelete: () => unknown }) {
   return (
     <li className="flex items-center justify-between gap-2 py-1.5">
       <span className="min-w-0 truncate text-stone-700">{left}</span>

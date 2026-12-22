@@ -2,6 +2,7 @@ import { NavLink, Outlet } from "react-router-dom";
 import { LayoutDashboard, MessageCircle, NotebookPen, Settings } from "lucide-react";
 import { useT, type Key } from "../i18n";
 import { useCoachActivity } from "../lib/coachRuns";
+import { useUpdateReady } from "../lib/appUpdate";
 import ReplyToast from "./ReplyToast";
 
 const tabs: { to: string; label: Key; icon: typeof LayoutDashboard }[] = [
@@ -14,12 +15,21 @@ const tabs: { to: string; label: Key; icon: typeof LayoutDashboard }[] = [
 export default function Layout() {
   const { t } = useT();
   const activity = useCoachActivity();
+  const updateReady = useUpdateReady();
   return (
     <div className="flex h-full flex-col">
       <main className="flex-1 overflow-hidden">
         <Outlet />
       </main>
       <ReplyToast />
+      {updateReady && (
+        <div className="no-print flex shrink-0 items-center justify-between gap-3 border-t border-brand-100 bg-brand-50 px-4 py-2 text-sm text-stone-800" role="status">
+          Nova versão disponível.
+          <button onClick={() => location.reload()} disabled={activity.running} className="rounded-full bg-brand-700 px-3 py-1.5 text-xs font-medium text-white disabled:opacity-50">
+            {activity.running ? "Aguardando o coach…" : "Atualizar"}
+          </button>
+        </div>
+      )}
       <nav className="shrink-0 border-t border-stone-200 bg-white">
         <ul className="mx-auto flex max-w-2xl">
           {tabs.map(({ to, label, icon: Icon }) => (

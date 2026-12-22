@@ -85,6 +85,9 @@ export default function OnboardingPage() {
       </ol>
       <div className="min-h-0 flex-1">
         <ChatView
+          key={conv?.id ?? "nova"}
+          draftKey={`c${conv?.id ?? "nova"}`}
+          onRetry={aberturaFalhou ? undefined : chat.retry}
           messages={chat.messages}
           streaming={chat.streaming}
           error={chat.error}

@@ -1,12 +1,13 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { memo, useCallback, useEffect, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import Md from "./Md";
-import { Check, GripHorizontal, Loader2, Mic, MicOff, Paperclip, Send, Square, X } from "lucide-react";
+import { Check, GripHorizontal, Loader2, Mic, MicOff, Paperclip, RotateCcw, Send, Square, X } from "lucide-react";
 import { useSpeech } from "../hooks/useSpeech";
 import { fileToAttachment, type Attachment } from "../lib/attachments";
 import type { ChatMessage } from "../lib/db";
 import type { StreamingState } from "../hooks/useCoachChat";
 import { useT } from "../i18n";
 import { fold } from "../lib/foods";
+import { getDraft, getDraftFiles, setDraft as saveDraft, setDraftFiles } from "../lib/drafts";
 
 interface Props {
   messages: ChatMessage[] | undefined;
@@ -14,6 +15,10 @@ interface Props {
   error: string | null;
   onSend: (text: string, attachments: Attachment[]) => Promise<void>;
   onStop: () => void;
+  /** Refaz a última resposta quando ela falhou. */
+  onRetry?: () => void;
+  /** Identifica o rascunho desta conversa. */
+  draftKey: string;
   placeholder?: string;
   empty?: ReactNode;
   /** Conteúdo fixo acima do campo de texto (ex.: botão de revisar Combinados). */
@@ -61,9 +66,11 @@ function loadComposerMax(): number {
   return Number.isFinite(v) && v >= 80 ? v : 160;
 }
 
-export default function ChatView({ messages, streaming, error, onSend, onStop, placeholder, empty, footer, highlightId, searchTerm }: Props) {
-  const [draft, setDraft] = useState("");
-  const [attachments, setAttachments] = useState<Attachment[]>([]);
+export default function ChatView({ messages, streaming, error, onSend, onStop, onRetry, draftKey, placeholder, empty, footer, highlightId, searchTerm }: Props) {
+  const [draft, setDraft] = useState(() => getDraft(draftKey));
+  const [attachments, setAttachments] = useState<Attachment[]>(() => getDraftFiles(draftKey));
+  useEffect(() => saveDraft(draftKey, draft), [draftKey, draft]);
+  useEffect(() => setDraftFiles(draftKey, attachments), [draftKey, attachments]);
   const [attachError, setAttachError] = useState<string | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -134,18 +141,26 @@ export default function ChatView({ messages, streaming, error, onSend, onStop, p
     return () => ro.disconnect();
   }, [fit]);
 
-  // Rolagem: até a mensagem destacada quando houver; senão, para o fim.
+  // Acompanha o fim da conversa só enquanto o usuário está no fim: rolar para cima para reler
+  // durante a resposta não pode puxar a tela de volta.
+  const stick = useRef(!highlightId);
+  function onScroll() {
+    const el = listRef.current;
+    if (el) stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+  }
+  const loaded = Boolean(messages?.length);
   useEffect(() => {
-    if (highlightId && messages?.length) {
-      const el = listRef.current?.querySelector<HTMLElement>(`[data-mid="${highlightId}"]`);
-      if (el) {
-        el.scrollIntoView({ block: "center", behavior: "smooth" });
-        return;
-      }
-    }
-    if (searchTerm) return; // durante a busca, não puxa para o fim
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages?.length, streaming?.text, highlightId, searchTerm]);
+    if (!highlightId || !loaded) return;
+    stick.current = false;
+    listRef.current?.querySelector<HTMLElement>(`[data-mid="${highlightId}"]`)?.scrollIntoView({ block: "center", behavior: "smooth" });
+  }, [highlightId, loaded]);
+  useEffect(() => {
+    if (stick.current && !searchTerm) bottomRef.current?.scrollIntoView();
+  }, [messages?.length, streaming?.text, streaming?.toolEvents.length, error, searchTerm]);
+
+  // Última mensagem sem resposta (falha, interrupção ou app fechado no meio): oferece refazer.
+  const ultima = messages?.filter((m) => !m.hidden).at(-1);
+  const podeRefazer = Boolean(onRetry) && !streaming && ultima !== undefined && (ultima.role === "user" || Boolean(ultima.error));
 
   const term = searchTerm ? fold(searchTerm.trim()) : "";
 
@@ -153,6 +168,7 @@ export default function ChatView({ messages, streaming, error, onSend, onStop, p
     e.preventDefault();
     if (streaming) return;
     if (speech.listening) speech.stop();
+    stick.current = true;
     const text = draft;
     const files = attachments;
     setDraft("");
@@ -208,7 +224,7 @@ export default function ChatView({ messages, streaming, error, onSend, onStop, p
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div ref={listRef} className="flex-1 overflow-y-auto px-4 py-4">
+      <div ref={listRef} onScroll={onScroll} className="flex-1 overflow-y-auto px-4 py-4">
         <div className="mx-auto max-w-2xl space-y-3">
           {!messages?.some((m) => !m.hidden) && !streaming && empty}
           {messages
@@ -222,7 +238,12 @@ export default function ChatView({ messages, streaming, error, onSend, onStop, p
               live
             />
           )}
-          {error && <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+          {error && error !== ultima?.error && <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+          {podeRefazer && (
+            <button type="button" onClick={onRetry} className="flex items-center gap-2 rounded-xl bg-stone-100 px-4 py-2.5 text-sm font-medium text-stone-800 hover:bg-stone-200">
+              <RotateCcw size={16} /> {t("chat.retry")}
+            </button>
+          )}
           <div ref={bottomRef} />
         </div>
       </div>
@@ -337,7 +358,8 @@ export default function ChatView({ messages, streaming, error, onSend, onStop, p
   );
 }
 
-function Bubble({ msg, live = false, highlighted = false, hit = false, term }: { msg: ChatMessage; live?: boolean; highlighted?: boolean; hit?: boolean; term?: string }) {
+/** Memorizado: durante o streaming só o balão em andamento é redesenhado, não a conversa inteira. */
+const Bubble = memo(function Bubble({ msg, live = false, highlighted = false, hit = false, term }: { msg: ChatMessage; live?: boolean; highlighted?: boolean; hit?: boolean; term?: string }) {
   const mine = msg.role === "user";
   const { t } = useT();
   const thinkingLabel = t("chat.thinking");
@@ -381,7 +403,7 @@ function Bubble({ msg, live = false, highlighted = false, hit = false, term }: {
       </div>
     </div>
   );
-}
+});
 
 /** Destaca todas as ocorrências do termo (sem acento e sem caixa) em texto simples. */
 function MarkText({ text, term }: { text: string; term: string }) {

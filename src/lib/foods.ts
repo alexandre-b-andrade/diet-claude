@@ -57,7 +57,16 @@ const STOP = new Set(["de", "da", "do", "com", "sem", "e", "em", "a", "o"]);
 function tokens(s: string): string[] {
   return normalize(s)
     .split(" ")
-    .filter((t) => t && !STOP.has(t));
+    .filter((t) => t && !STOP.has(t))
+    .map(singular);
+}
+
+/** Plural simples → singular ("ovos" → "ovo", "feijoes" → "feijao"), aplicado à busca e aos nomes. */
+function singular(t: string): string {
+  if (t.length <= 3 || !t.endsWith("s") || t.endsWith("ss")) return t;
+  if (t.endsWith("oes") || t.endsWith("aes")) return `${t.slice(0, -3)}ao`;
+  if (t.endsWith("ns")) return `${t.slice(0, -2)}m`;
+  return t.slice(0, -1);
 }
 
 /** Pontua um nome contra os tokens da busca: todos os tokens precisam aparecer (prefixo). */

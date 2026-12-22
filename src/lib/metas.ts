@@ -1,3 +1,4 @@
+import { KCAL_MIN } from "./limits";
 import type { NivelAtividade, Objetivo, Sexo } from "./db";
 
 export const FATOR_ATIVIDADE: Record<NivelAtividade, number> = {
@@ -9,10 +10,13 @@ export const FATOR_ATIVIDADE: Record<NivelAtividade, number> = {
 };
 
 export function idadeAnos(nascimento: string, hoje = new Date()): number {
-  const n = new Date(nascimento);
-  let idade = hoje.getFullYear() - n.getFullYear();
-  const m = hoje.getMonth() - n.getMonth();
-  if (m < 0 || (m === 0 && hoje.getDate() < n.getDate())) idade--;
+  // Lê os números direto: new Date("YYYY-MM-DD") é UTC e, no Brasil, cairia no dia anterior.
+  const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(nascimento);
+  const br = /^(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(nascimento);
+  const [ano, mes, dia] = iso ? iso.slice(1).map(Number) : br ? br.slice(1).map(Number).reverse() : [NaN, NaN, NaN];
+  let idade = hoje.getFullYear() - ano;
+  const m = hoje.getMonth() + 1 - mes;
+  if (m < 0 || (m === 0 && hoje.getDate() < dia)) idade--;
   return idade;
 }
 
@@ -72,9 +76,9 @@ const PROTEINA_G_KG: Record<Objetivo, number> = {
 export function calcularMetas(e: EntradaMetas): Metas {
   const tmbKcal = e.tmbMedidaKcal ?? tmbMifflin(e.sexo, e.pesoKg, e.alturaCm, e.idade);
   const gastoTotalKcal = Math.round(tmbKcal * FATOR_ATIVIDADE[e.nivelAtividade]);
-  const ajusteKcal = e.ajusteKcal ?? AJUSTE_PADRAO[e.objetivo];
-  // Nunca abaixo de 1200 kcal nem abaixo da TMB em déficit agressivo.
-  const metaKcal = Math.max(1200, Math.round(gastoTotalKcal + ajusteKcal));
+  const metaKcal = Math.max(KCAL_MIN, Math.round(gastoTotalKcal + (e.ajusteKcal ?? AJUSTE_PADRAO[e.objetivo])));
+  // Ajuste efetivo: com o piso aplicado, o déficit real é menor que o pedido.
+  const ajusteKcal = metaKcal - gastoTotalKcal;
 
   const proteinaGPorKg = PROTEINA_G_KG[e.objetivo];
   const baseProteina = e.massaMagraKg ? e.massaMagraKg * (proteinaGPorKg + 0.4) : e.pesoKg * proteinaGPorKg;

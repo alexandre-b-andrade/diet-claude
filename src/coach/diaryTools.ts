@@ -5,6 +5,7 @@ import { resumoDia, somarItens, somarRefeicoes } from "../lib/diary";
 import { lookupBarcode, porPorcao, searchFoods } from "../lib/foods";
 import { loadSettings } from "../lib/settings";
 import { saveUsdaHit, searchUsda } from "../lib/usda";
+import { dataStr, horaStr, naoNeg } from "./schema";
 import type { CoachTool } from "./tools";
 
 function tool<S extends z.ZodType>(t: CoachTool<S>): CoachTool<S> {
@@ -17,11 +18,11 @@ const itemSchema = z.object({
   quantidade: z.number().describe("Quantidade na unidade informada"),
   unidade: z.string().describe("g, ml, unidade, fatia, colher de sopa, xícara..."),
   gramas: opt(z.number().describe("Peso estimado em gramas")),
-  kcal: z.number(),
-  proteinaG: z.number(),
-  carboG: z.number(),
-  gorduraG: z.number(),
-  fibraG: opt(z.number()),
+  kcal: naoNeg(),
+  proteinaG: naoNeg(),
+  carboG: naoNeg(),
+  gorduraG: naoNeg(),
+  fibraG: opt(naoNeg()),
   fonte: opt(z.string().describe("taco, usuario, openfoodfacts, usda ou estimativa")),
 });
 
@@ -45,8 +46,8 @@ export const registrarRefeicao = tool({
   description:
     "Grava uma refeição no diário do usuário com itens, porções e macros. Chame sempre que o usuário disser que comeu algo (texto ou foto), depois de estimar as porções. Use buscar_alimento para obter valores da TACO ou dos alimentos do usuário em vez de estimar de cabeça quando o alimento for comum. Classifique pelo saldo do dia e pela qualidade dos alimentos.",
   schema: z.object({
-    date: opt(z.string().describe("YYYY-MM-DD; padrão hoje")),
-    hora: opt(z.string().describe("HH:MM; padrão agora")),
+    date: opt(dataStr().describe("YYYY-MM-DD; padrão hoje")),
+    hora: opt(horaStr().describe("HH:MM; padrão agora")),
     refeicao: z.string().describe("Café da manhã, Lanche da manhã, Almoço, Lanche da tarde, Jantar, Ceia ou Extra"),
     descricao: z.string().describe("Descrição curta do que foi comido"),
     itens: z.array(itemSchema).min(1),
@@ -81,7 +82,8 @@ export const atualizarRefeicao = tool({
   description: "Corrige uma refeição já registrada (id vem do diário no contexto). Envie só os campos a alterar; se enviar itens, os totais são recalculados.",
   schema: z.object({
     id: z.number(),
-    hora: opt(z.string()),
+    date: opt(dataStr().describe("YYYY-MM-DD, para mover a refeição de dia")),
+    hora: opt(horaStr()),
     refeicao: opt(z.string()),
     descricao: opt(z.string()),
     itens: opt(z.array(itemSchema).min(1)),
@@ -92,6 +94,7 @@ export const atualizarRefeicao = tool({
     const atual = await db.meals.get(input.id);
     if (!atual) return { result: JSON.stringify({ ok: false, erro: "Refeição não encontrada" }), summary: `Refeição ${input.id} não encontrada` };
     const patch: Partial<Meal> = {};
+    if (input.date) patch.date = input.date;
     if (input.hora) patch.hora = input.hora;
     if (input.refeicao) patch.refeicao = input.refeicao;
     if (input.descricao) patch.descricao = input.descricao;
@@ -123,8 +126,8 @@ export const consultarDiario = tool({
   name: "consultar_diario",
   description: "Retorna as refeições e a água de um intervalo de dias (padrão: últimos 7). Use para fechamentos, comparações e quando o usuário perguntar sobre dias anteriores.",
   schema: z.object({
-    inicio: opt(z.string().describe("YYYY-MM-DD")),
-    fim: opt(z.string().describe("YYYY-MM-DD")),
+    inicio: opt(dataStr().describe("YYYY-MM-DD")),
+    fim: opt(dataStr().describe("YYYY-MM-DD")),
   }),
   async run(input) {
     const fim = input.fim ?? todayKey();
@@ -211,12 +214,12 @@ export const salvarAlimento = tool({
   schema: z.object({
     nome: z.string(),
     marca: opt(z.string()),
-    kcal: z.number(),
-    proteinaG: z.number(),
-    carboG: z.number(),
-    gorduraG: z.number(),
-    fibraG: opt(z.number()),
-    porcaoG: opt(z.number()),
+    kcal: naoNeg(),
+    proteinaG: naoNeg(),
+    carboG: naoNeg(),
+    gorduraG: naoNeg(),
+    fibraG: opt(naoNeg()),
+    porcaoG: opt(z.number().positive()),
     fonte: z.enum(["usuario", "tabela"]),
   }),
   async run(input) {
@@ -239,7 +242,7 @@ export const salvarAlimento = tool({
 export const registrarAgua = tool({
   name: "registrar_agua",
   description: "Registra consumo de água em ml no dia (padrão hoje).",
-  schema: z.object({ ml: z.number().int().positive(), date: opt(z.string()) }),
+  schema: z.object({ ml: z.number().int().positive(), date: opt(dataStr()) }),
   async run(input) {
     const date = input.date ?? todayKey();
     await db.water.add({ date, ml: input.ml, createdAt: Date.now() });
@@ -251,7 +254,7 @@ export const registrarAgua = tool({
 export const registrarCafe = tool({
   name: "registrar_cafe",
   description: "Registra um café (uma xícara por chamada) com o volume em ml (espresso 50, xícara 150, caneca 250). Padrão hoje.",
-  schema: z.object({ ml: opt(z.number().int().positive()), date: opt(z.string()) }),
+  schema: z.object({ ml: opt(z.number().int().positive()), date: opt(dataStr()) }),
   async run(input) {
     const date = input.date ?? todayKey();
     const ml = input.ml ?? 150;

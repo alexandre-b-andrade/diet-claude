@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from "react";
+import { useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from "react";
 
 export function Button({
   variant = "primary",
@@ -24,9 +24,35 @@ export function Input({ className = "", ...props }: InputHTMLAttributes<HTMLInpu
   );
 }
 
+/** Texto digitado → número; aceita vírgula ou ponto como separador decimal. */
+const parseDecimal = (raw: string): number | undefined => (/\d/.test(raw) ? Number(raw.replace(",", ".")) : undefined);
+
+/**
+ * Campo para números com decimais. Guarda o texto como foi digitado: converter a cada tecla
+ * apagaria a vírgula no meio da digitação e "22,5" viraria 225.
+ */
+export function DecimalInput({ value, onValue, ...props }: Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "onChange"> & { value: number | undefined; onValue: (v: number | undefined) => void }) {
+  const [raw, setRaw] = useState(value === undefined ? "" : String(value).replace(".", ","));
+  // Valor trocado por fora (ex.: formulário limpo após salvar).
+  const texto = parseDecimal(raw) === value ? raw : value === undefined ? "" : String(value).replace(".", ",");
+  return (
+    <Input
+      inputMode="decimal"
+      value={texto}
+      onChange={(e) => {
+        const t = e.target.value;
+        if (!/^\d*[.,]?\d*$/.test(t)) return;
+        setRaw(t);
+        onValue(parseDecimal(t));
+      }}
+      {...props}
+    />
+  );
+}
+
 export function Card({ title, children, className = "" }: { title?: string; children: ReactNode; className?: string }) {
   return (
-    <section className={`rounded-2xl border border-stone-200 bg-white p-4 shadow-sm ${className}`}>
+    <section className={`rounded-2xl border p-4 shadow-sm ${/\bborder-\w+-\d/.test(className) ? "" : "border-stone-200"} ${/\bbg-/.test(className) ? "" : "bg-white"} ${className}`}>
       {title && <h2 className="mb-3 text-sm font-semibold text-stone-700">{title}</h2>}
       {children}
     </section>

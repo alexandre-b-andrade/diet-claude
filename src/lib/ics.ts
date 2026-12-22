@@ -13,7 +13,7 @@ function dtLocal(date: Date, hhmm: string): string {
 }
 
 function esc(s: string): string {
-  return s.replace(/\\/g, "\\\\").replace(/;/g, "\;").replace(/,/g, "\\,").replace(/\n/g, "\\n");
+  return s.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\n/g, "\\n");
 }
 
 /** Quebra linhas acima de 75 octetos conforme RFC 5545. */
