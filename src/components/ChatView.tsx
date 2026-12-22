@@ -169,7 +169,7 @@ export default function ChatView({ messages, streaming, error, onSend, onStop, o
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (streaming) return;
-    if (speech.listening) speech.stop();
+    speech.cancel();
     stick.current = true;
     const text = draft;
     const files = attachments;
@@ -315,7 +315,11 @@ export default function ChatView({ messages, streaming, error, onSend, onStop, o
             <textarea
               ref={textRef}
               value={draft}
-              onChange={(e) => setDraft(e.target.value)}
+              onChange={(e) => {
+                // Quem edita à mão assume o texto: o ditado não pode sobrescrever a correção.
+                speech.cancel();
+                setDraft(e.target.value);
+              }}
               onKeyDown={(e) => {
                 // No teclado do celular, Enter quebra linha; o envio é pelo botão.
                 if (e.key === "Enter" && !e.shiftKey && !TOQUE.matches) {
