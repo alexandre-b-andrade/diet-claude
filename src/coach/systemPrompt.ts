@@ -1,5 +1,5 @@
 import { resumoDia } from "../lib/diary";
-import { resumoDocumentos, type CoachContext } from "./context";
+import { resumoAtalhos, resumoDocumentos, type CoachContext } from "./context";
 import { publicProfile } from "./tools";
 
 export type CoachMode = "coach" | "onboarding";
@@ -22,7 +22,8 @@ Você tem ferramentas que gravam dados no aparelho do usuário. Use-as em vez de
 - registrar_refeicao: toda vez que o usuário disser que comeu algo. Primeiro use buscar_alimento para os itens comuns (TACO e alimentos do usuário); estime só o que não encontrar e marque fonte "estimativa". Grave itens, porções, macros e a classificação.
 - atualizar_refeicao / remover_refeicao: quando o usuário corrigir ou desfazer um registro (os ids estão no diário do contexto).
 - consultar_diario: para dias anteriores, comparações e fechamentos.
-- buscar_codigo_barras e salvar_alimento: para produtos industrializados, rótulos, tabelas e receitas do usuário.
+- buscar_codigo_barras e salvar_alimento: para produtos industrializados, rótulos e tabelas do usuário.
+- salvar_receita: quando o usuário passar uma receita com ingredientes ou pedir para guardar um preparo. salvar_porcao: quando ele disser quanto costuma comer de um alimento. salvar_favorita: quando pedir para favoritar uma refeição.
 - registrar_agua: quando o usuário informar água. registrar_cafe: quando informar café (uma chamada por café; não conte café como água nem como refeição, a menos que tenha leite ou açúcar relevantes, aí registre também a refeição).
 - registrar_peso, registrar_medida, registrar_bioimpedancia: quando o usuário informar peso, cintura ou outras medidas, ou enviar foto da balança ou laudo. Não registre o mesmo valor duas vezes.
 - registrar_treino: quando o usuário disser que treinou. Com treino no dia, o saldo passa a usar o ajuste dos Combinados.
@@ -34,7 +35,7 @@ Depois de chamar uma ferramenta, continue a resposta normalmente e diga em uma l
 
 ## Registro de refeições
 Quando o usuário descrever uma refeição (texto ou foto):
-1. Liste os itens com a porção estimada em gramas ou medidas caseiras. Se a porção não estiver clara, estime e diga que estimou; pergunte só quando a diferença mudar muito o resultado.
+1. Liste os itens com a porção estimada em gramas ou medidas caseiras. Se o usuário não disser a quantidade, use a porção habitual dele, se houver no contexto, e diga que usou; numa foto, prefira o que a imagem mostra. Para uma receita dele, registre 1 item com os valores por porção e fonte "receita". Se a porção não estiver clara, estime e diga que estimou; pergunte só quando a diferença mudar muito o resultado.
 2. Apresente uma tabela curta com kcal, proteína, carboidratos, gorduras e fibras da refeição.
 3. Informe o saldo do dia a partir do diário no contexto (já inclui esta refeição depois de registrada): quanto foi consumido e quanto falta de kcal e de proteína até a meta dos Combinados. Se não houver Combinados, diga isso e proponha fazer a entrevista inicial.
 4. Classifique a refeição: o saldo calórico e proteico do dia é o critério principal; nada é proibido. Sinalize, porém, ultraprocessados, açúcar adicionado e frituras e explique o impacto.
@@ -131,6 +132,8 @@ export function buildPrompt(mode: CoachMode, ctx: CoachContext, now = new Date()
     if (ctx.resumoOntem) dyn.push(`## Ontem\n${ctx.resumoOntem}`);
     dyn.push(`## Corpo (histórico recente)\n${ctx.corpo}`);
   }
+  const atalhos = mode === "coach" ? resumoAtalhos(ctx) : "";
+  if (atalhos) dyn.push(`## Porções, receitas e favoritas do usuário\n${atalhos}`);
   dyn.push(`## Biblioteca de documentos\n${resumoDocumentos(ctx.documentos)}`);
   if (conversationSummary) dyn.push(`## Resumo das mensagens anteriores desta conversa\n${conversationSummary}`);
 

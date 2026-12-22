@@ -236,7 +236,7 @@ Configurações › Uso mostra a fração de tokens de entrada lidos do cache e 
 6. Avisar quando proteína, gordura e carboidrato somados não fecham com a meta calórica.
 
 **Processo**
-7. Registro rápido sem API: repetir refeição, favoritos e "igual a ontem".
+7. ~~Registro rápido sem API~~ (feito, ver 7.4).
 8. Lembrete de backup quando o último tiver mais de 14 dias.
 9. Desfazer depois de apagar um registro.
 10. Guia de primeiro uso.
@@ -252,6 +252,15 @@ Configurações › Uso mostra a fração de tokens de entrada lidos do cache e 
 18. Modo escuro.
 19. Enter para nova linha no teclado do celular.
 20. Dividir o pacote principal por tela, para abrir mais rápido.
+
+## 7.4 Registro rápido (implementado em 2026-12-22)
+
+- **Tela Registro rápido** (`/rapido`), sem uso da API e com funcionamento offline: refeições recentes, favoritas, receitas e busca de alimentos; quantidade editável, saldo depois da refeição, data e hora.
+- **Repetir e favoritar** a partir do diário. **Receitas** com ingredientes e rendimento, registradas por porção.
+- **Memória de porções**: definidas pelo usuário ou aprendidas (mediana dos últimos registros, a partir de 2). Só aprende com quantidades que o usuário digitou ou informou, nunca com estimativas do coach, para um erro não se reforçar.
+- **Classificação sem o coach**: pelo saldo do dia; ao repetir, mantém a pior avaliação anterior. O usuário pode trocar.
+- **Coach**: recebe porções, receitas e favoritas no contexto dinâmico; ferramentas `salvar_porcao`, `salvar_receita` e `salvar_favorita`.
+- **Dados**: banco na versão 7 com `favorites`, `recipes` e `portions`, incluídas no backup.
 
 ## 8. Riscos e cuidados
 - **Precisão nutricional**: estimativas por foto têm erro alto; o app deve mostrar faixas e pedir confirmação de porções.

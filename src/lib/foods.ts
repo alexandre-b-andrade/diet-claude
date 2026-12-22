@@ -54,7 +54,7 @@ export function fold(s: string): string {
 
 const STOP = new Set(["de", "da", "do", "com", "sem", "e", "em", "a", "o"]);
 
-function tokens(s: string): string[] {
+export function tokens(s: string): string[] {
   return normalize(s)
     .split(" ")
     .filter((t) => t && !STOP.has(t))

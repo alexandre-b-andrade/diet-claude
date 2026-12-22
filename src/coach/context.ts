@@ -1,7 +1,8 @@
-import { db, getCombinadosAtivos, getCombinadosPendentes, getProfile, isAgua, isCafe, type Activity, type Combinados, type Meal, type Profile, type UserDocument } from "../lib/db";
+import { db, getCombinadosAtivos, getCombinadosPendentes, getProfile, isAgua, isCafe, type Activity, type Combinados, type FavoriteMeal, type Meal, type Profile, type Recipe, type UserDocument } from "../lib/db";
 import { addDays, todayKey } from "../lib/dates";
-import { calcularSaldo, resumoDia, somarRefeicoes, type Saldo } from "../lib/diary";
+import { calcularSaldo, resumoDia, somarItens, somarRefeicoes, type Saldo } from "../lib/diary";
 import { mediaMovel, projecao, tendencia, umPorDia } from "../lib/body";
+import { lerPorcoes, porcaoDaReceita, type PorcaoHabitual } from "../lib/quick";
 import { loadSettings } from "../lib/settings";
 
 /** Tudo o que o coach precisa saber além do prompt fixo. */
@@ -21,6 +22,9 @@ export interface CoachContext {
   /** Resumo textual de peso, medidas, bioimpedância, sono/passos e exames recentes. */
   corpo: string;
   documentos: UserDocument[];
+  porcoes: PorcaoHabitual[];
+  receitas: Recipe[];
+  favoritas: FavoriteMeal[];
   language: "pt-BR" | "en";
   coachTone: string;
 }
@@ -28,7 +32,7 @@ export interface CoachContext {
 export async function loadCoachContext(): Promise<CoachContext> {
   const hoje = todayKey();
   const ontem = addDays(hoje, -1);
-  const [profile, combinados, pendentes, refeicoesHoje, aguaHoje, refeicoesOntem, aguaOntem, treinosHoje, corpo, documentos] = await Promise.all([
+  const [profile, combinados, pendentes, refeicoesHoje, aguaHoje, refeicoesOntem, aguaOntem, treinosHoje, corpo, documentos, porcoes, receitas, favoritas] = await Promise.all([
     getProfile(),
     getCombinadosAtivos(),
     getCombinadosPendentes(),
@@ -39,6 +43,9 @@ export async function loadCoachContext(): Promise<CoachContext> {
     db.activities.where("date").equals(hoje).toArray(),
     resumoCorpo(hoje),
     db.documents.toArray(),
+    lerPorcoes(),
+    db.recipes.toArray(),
+    db.favorites.toArray(),
   ]);
   const aguaHojeMl = aguaHoje.filter(isAgua).reduce((s, w) => s + w.ml, 0);
   const cafes = aguaHoje.filter(isCafe);
@@ -60,9 +67,30 @@ export async function loadCoachContext(): Promise<CoachContext> {
     treinosHoje,
     corpo,
     documentos: documentos.sort((a, b) => b.createdAt - a.createdAt),
+    porcoes,
+    receitas,
+    favoritas,
     language: loadSettings().language,
     coachTone: loadSettings().coachTone,
   };
+}
+
+/** Porções, receitas e favoritas para o prompt, limitadas para não pesar no custo. */
+export function resumoAtalhos(ctx: Pick<CoachContext, "porcoes" | "receitas" | "favoritas">): string {
+  const linhas: string[] = [];
+  const recentes = <T extends { updatedAt: number }>(l: T[], n: number) => [...l].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, n);
+  if (ctx.porcoes.length) linhas.push(`Porções habituais: ${ctx.porcoes.slice(0, 30).map((p) => `${p.nome} ${p.gramas} g${p.medida ? ` (${p.medida})` : ""}`).join("; ")}.`);
+  if (ctx.receitas.length)
+    linhas.push(
+      `Receitas (por porção): ${recentes(ctx.receitas, 20)
+        .map((r) => {
+          const p = porcaoDaReceita(r);
+          return `${r.nome} ${p.kcal} kcal, P ${p.proteinaG}, C ${p.carboG}, G ${p.gorduraG}, fibras ${p.fibraG}`;
+        })
+        .join("; ")}.`,
+    );
+  if (ctx.favoritas.length) linhas.push(`Refeições favoritas: ${recentes(ctx.favoritas, 15).map((f) => `${f.nome} (${somarItens(f.itens).kcal} kcal)`).join("; ")}.`);
+  return linhas.join("\n");
 }
 
 /** Lista de documentos para o prompt: planos e orientações completos (limitados), demais em uma linha. */

@@ -103,7 +103,7 @@ async function unificarCombinados() {
 
 /**
  * Importa um backup. "substituir" apaga tudo antes; "mesclar" acrescenta o que falta sem apagar
- * registros deste aparelho (perfil e registro diário: fica o mais recente).
+ * registros deste aparelho (perfil, registro diário e porções: fica o mais recente).
  */
 export async function importBackup(b: Backup, modo: "substituir" | "mesclar"): Promise<Record<string, number>> {
   const counts: Record<string, number> = {};
@@ -115,9 +115,9 @@ export async function importBackup(b: Backup, modo: "substituir" | "mesclar"): P
       if (modo === "substituir") {
         await db.table(name).clear();
         if (rows.length) await db.table(name).bulkPut(rows);
-      } else if (name === "profile" || name === "daily") {
+      } else if (name === "profile" || name === "daily" || name === "portions") {
         for (const r of rows) {
-          const local = (await db.table(name).get((name === "daily" ? r.date : r.id) as never)) as Row | undefined;
+          const local = (await db.table(name).get((name === "daily" ? r.date : name === "portions" ? r.chave : r.id) as never)) as Row | undefined;
           if (!local || (r.updatedAt ?? 0) >= (local.updatedAt ?? 0)) await db.table(name).put(r);
         }
       } else if (name !== "conversations" && name !== "messages") {

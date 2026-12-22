@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { Link } from "react-router-dom";
-import { ChevronLeft, ChevronRight, Trash2 } from "lucide-react";
+import { Link, useSearchParams } from "react-router-dom";
+import { ChevronLeft, ChevronRight, Repeat, Star, Trash2, Zap } from "lucide-react";
 import { Card } from "../../components/ui";
 import { db, getCombinadosAtivos, isAgua, isCafe, type Meal } from "../../lib/db";
 import { addDays, formatDateKey, todayKey } from "../../lib/dates";
+import { favoritar } from "../../lib/quick";
 import { CLASSIFICACAO_LABEL, calcularSaldo, somarRefeicoes } from "../../lib/diary";
 
 const CLASS_STYLE = {
@@ -14,7 +15,12 @@ const CLASS_STYLE = {
 };
 
 export default function Refeicoes() {
-  const [date, setDate] = useState(todayKey());
+  const [params] = useSearchParams();
+  const [date, setDate] = useState(() => {
+    const d = params.get("date");
+    return d && /^\d{4}-\d{2}-\d{2}$/.test(d) && d <= todayKey() ? d : todayKey();
+  });
+  const [favMsg, setFavMsg] = useState<{ id: number; texto: string } | null>(null);
   const meals = useLiveQuery(() => db.meals.where("date").equals(date).sortBy("hora"), [date]);
   const water = useLiveQuery(() => db.water.where("date").equals(date).toArray(), [date]);
   const combinados = useLiveQuery(getCombinadosAtivos, []);
@@ -61,6 +67,10 @@ export default function Refeicoes() {
         </p>
       </Card>
 
+      <Link to={`/rapido?date=${date}`} className="flex items-center justify-center gap-2 rounded-xl bg-brand-50 px-4 py-3 text-sm font-medium text-brand-800">
+        <Zap size={16} /> Registro rápido
+      </Link>
+
       {!meals?.length ? (
         <Card>
           <p className="text-sm text-stone-500">Nenhuma refeição neste dia.</p>
@@ -98,11 +108,11 @@ export default function Refeicoes() {
                     <thead className="text-stone-500">
                       <tr>
                         <th className="text-left font-normal">Item</th>
-                        <th className="text-right font-normal">Qtd</th>
-                        <th className="text-right font-normal">kcal</th>
-                        <th className="text-right font-normal">P</th>
-                        <th className="text-right font-normal">C</th>
-                        <th className="text-right font-normal">G</th>
+                        <th className="pl-2 text-right font-normal">Qtd</th>
+                        <th className="pl-2 text-right font-normal">kcal</th>
+                        <th className="pl-2 text-right font-normal">P</th>
+                        <th className="pl-2 text-right font-normal">C</th>
+                        <th className="pl-2 text-right font-normal">G</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -112,19 +122,36 @@ export default function Refeicoes() {
                             {i.nome}
                             {i.fonte && <span className="ml-1 text-stone-400">({i.fonte})</span>}
                           </td>
-                          <td className="text-right">
+                          <td className="pl-2 text-right">
                             {i.quantidade} {i.unidade}
                             {i.gramas ? ` (${i.gramas} g)` : ""}
                           </td>
-                          <td className="text-right">{i.kcal}</td>
-                          <td className="text-right">{i.proteinaG}</td>
-                          <td className="text-right">{i.carboG}</td>
-                          <td className="text-right">{i.gorduraG}</td>
+                          <td className="pl-2 text-right">{i.kcal}</td>
+                          <td className="pl-2 text-right">{i.proteinaG}</td>
+                          <td className="pl-2 text-right">{i.carboG}</td>
+                          <td className="pl-2 text-right">{i.gorduraG}</td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
-                  <div className="mt-2 flex justify-between text-xs">
+                  <div className="mt-3 grid grid-cols-2 gap-2">
+                    <Link to={`/rapido?repetir=${m.id}`} className="flex items-center justify-center gap-1.5 rounded-xl bg-stone-100 py-2.5 text-xs font-medium">
+                      <Repeat size={14} /> Repetir hoje
+                    </Link>
+                    <button
+                      onClick={async () => setFavMsg({ id: m.id!, texto: (await favoritar(m.descricao, m.refeicao, m.itens)) ? "Salva nas favoritas." : "Já está nas favoritas." })}
+                      disabled={!m.itens.length}
+                      className="flex items-center justify-center gap-1.5 rounded-xl bg-stone-100 py-2.5 text-xs font-medium disabled:opacity-50"
+                    >
+                      <Star size={14} /> Favoritar
+                    </button>
+                  </div>
+                  {favMsg?.id === m.id && (
+                    <p role="status" className="mt-2 text-xs text-brand-700">
+                      {favMsg?.texto}
+                    </p>
+                  )}
+                  <div className="mt-3 flex justify-between text-xs">
                     <Link to="/chat" className="text-brand-700 underline">
                       Corrigir com o coach
                     </Link>

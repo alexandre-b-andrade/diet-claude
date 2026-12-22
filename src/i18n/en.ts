@@ -15,6 +15,7 @@ export const en: Partial<Record<keyof typeof pt, string>> = {
   "setup.checking": "Checking...",
   "setup.privacy": "Your key and all your health data stay on this device only. The app has no server: the only outbound traffic is the conversation sent to the Anthropic API. This app does not replace a dietitian or physician.",
   "today.title": "Today",
+  "today.quick": "Quick",
   "today.log": "Log",
   "today.balance": "Daily balance",
   "today.trainingDay": "training day",

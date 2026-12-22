@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { Barcode, Camera, Search, Trash2 } from "lucide-react";
 import { Button, Card, Input } from "../../components/ui";
+import Atalhos from "./Atalhos";
 import { db, type CustomFood } from "../../lib/db";
 import { lookupBarcode, searchFoods, TACO_FONTE, TACO_TOTAL, type FoodHit } from "../../lib/foods";
 
@@ -71,9 +72,11 @@ export default function Alimentos() {
           </ul>
         )}
         <p className="mt-3 text-xs text-stone-500">
-          {TACO_TOTAL} alimentos da {TACO_FONTE}, mais os seus alimentos. Peça ao coach para usar estes valores ao registrar.
+          {TACO_TOTAL} alimentos da {TACO_FONTE}, mais os seus alimentos. O registro rápido e o coach usam estes valores.
         </p>
       </Card>
+
+      <Atalhos />
 
       <Card title="Código de barras">
         <form

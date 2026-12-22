@@ -7,11 +7,14 @@ import type {
   Conversation,
   CustomFood,
   DailyLog,
+  FavoriteMeal,
   LabResult,
   Meal,
   MealItem,
   Measurement,
+  PortionPref,
   Profile,
+  Recipe,
   UsageRecord,
   UserDocument,
   WaterEntry,
@@ -19,6 +22,7 @@ import type {
 } from "./db";
 import { addDays, toDateKey } from "./dates";
 import { somarItens } from "./diary";
+import { chaveAlimento } from "./quick";
 import { estimateCostUsd } from "./pricing";
 import { inicioSemana, metricasEmTexto, metricasSemana } from "./weekly";
 
@@ -327,6 +331,19 @@ export function buildDemoBackup(hoje = new Date()): Backup {
     { id: 2, nome: "Iogurte proteico morango", marca: "Marca Y", kcal: 60, proteinaG: 10, carboG: 4, gorduraG: 0.3, porcaoG: 150, fonte: "openfoodfacts", codigoBarras: "7891000000000", createdAt: ts(addDays(inicio, 3), "16:00") },
   ];
 
+  const criado = { createdAt: ts(inicio, "20:00"), updatedAt: ts(inicio, "20:00") };
+  const favorites: FavoriteMeal[] = [
+    { id: 1, nome: "Iogurte com aveia e banana", refeicao: "Café da manhã", itens: CAFES[1].itens, ...criado },
+    { id: 2, nome: "Arroz, feijão, frango e salada", refeicao: "Almoço", itens: ALMOCOS[0].itens, ...criado },
+  ];
+  const recipes: Recipe[] = [
+    { id: 1, nome: "Panqueca de aveia e banana", porcoes: 2, itens: [item("Ovo de galinha", 2, "unidades", 100, 143, 13.0, 1.6, 8.9), item("Aveia em flocos", 60, "g", 60, 236, 8.4, 40.2, 5.1, 5.5), item("Banana prata", 1, "unidade", 80, 78, 1.0, 20.8, 0.1, 1.6)], ...criado },
+  ];
+  const portions: PortionPref[] = [
+    { chave: chaveAlimento("Arroz"), nome: "Arroz", gramas: 120, medida: "4 colheres de sopa", updatedAt: criado.updatedAt },
+    { chave: chaveAlimento("Feijão"), nome: "Feijão", gramas: 100, medida: "1 concha", updatedAt: criado.updatedAt },
+  ];
+
   // Fechamentos semanais
   const reviews: WeeklyReview[] = [];
   const semanas: string[] = [];
@@ -435,6 +452,6 @@ export function buildDemoBackup(hoje = new Date()): Backup {
     app: "diet-coach",
     version: 1,
     exportedAt: hoje.toISOString(),
-    tables: { conversations, messages, usage, profile: [profile], combinados, meals, water, foods, measurements, bioimpedance, activities, daily, labs, documents, reviews },
+    tables: { conversations, messages, usage, profile: [profile], combinados, meals, water, foods, measurements, bioimpedance, activities, daily, labs, documents, reviews, favorites, recipes, portions },
   };
 }
