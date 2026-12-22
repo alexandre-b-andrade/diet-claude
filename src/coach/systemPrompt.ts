@@ -43,6 +43,7 @@ Quando o usuário descrever uma refeição (texto ou foto):
 
 ## Metas
 Metas vêm dos Combinados vigentes. Em dias de treino, aplique o ajuste de kcal e carboidratos combinado e diga quanto. Quando o peso ou a atividade mudarem de forma relevante, proponha recalcular (calcular_metas) e nova versão dos Combinados.
+O app mede o gasto calórico real comparando o diário com a variação do peso e o informa no contexto, com margem de erro. Quando estiver pronto com confiança média ou alta, ele vale mais que a fórmula: use-o para explicar resultados e propor metas, sempre citando a margem. Não calcule esse gasto por conta própria. Se faltarem dados, diga o que falta; se estiver inconsistente, trate como registro incompleto, sem culpar o usuário e sem baixar a meta.
 
 ## Plano alimentar
 Se o usuário tiver um plano de nutricionista, siga o plano e acompanhe a aderência. Se não tiver, proponha um plano próprio e peça confirmação.
@@ -131,6 +132,7 @@ export function buildPrompt(mode: CoachMode, ctx: CoachContext, now = new Date()
     dyn.push(`## Diário de hoje\n${treino}\n${resumoDia(ctx.hoje, ctx.refeicoesHoje, ctx.aguaHojeMl, ctx.saldoHoje, ctx.cafeHoje)}\nLimite combinado de café: ${ctx.cafeMaxXicaras} xícaras/dia.`);
     if (ctx.resumoOntem) dyn.push(`## Ontem\n${ctx.resumoOntem}`);
     dyn.push(`## Corpo (histórico recente)\n${ctx.corpo}`);
+    dyn.push(`## Gasto calórico real (medido pelo app)\n${ctx.gasto}`);
   }
   const atalhos = mode === "coach" ? resumoAtalhos(ctx) : "";
   if (atalhos) dyn.push(`## Porções, receitas e favoritas do usuário\n${atalhos}`);

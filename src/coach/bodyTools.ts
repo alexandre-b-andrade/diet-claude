@@ -117,6 +117,7 @@ export const registrarDia = tool({
     const date = input.date ?? todayKey();
     const cur = await db.daily.get(date);
     await db.daily.put({
+      ...cur,
       date,
       sonoHoras: input.sonoHoras ?? cur?.sonoHoras,
       passos: input.passos ?? cur?.passos,

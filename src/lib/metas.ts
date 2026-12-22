@@ -39,6 +39,10 @@ export interface EntradaMetas {
   tmbMedidaKcal?: number;
   /** Massa magra, se houver; proteína passa a ser calculada sobre ela. */
   massaMagraKg?: number;
+  /** Gasto total medido pelo app; prevalece sobre TMB × atividade. */
+  gastoMedidoKcal?: number;
+  /** Média diária das kcal extras de treino, descontada da meta dos dias sem treino. */
+  extraTreinoMedioKcal?: number;
   /** Déficit/superávit em kcal/dia. Se omitido usa o padrão por objetivo. */
   ajusteKcal?: number;
 }
@@ -73,25 +77,28 @@ const PROTEINA_G_KG: Record<Objetivo, number> = {
   saude: 1.6,
 };
 
-export function calcularMetas(e: EntradaMetas): Metas {
-  const tmbKcal = e.tmbMedidaKcal ?? tmbMifflin(e.sexo, e.pesoKg, e.alturaCm, e.idade);
-  const gastoTotalKcal = Math.round(tmbKcal * FATOR_ATIVIDADE[e.nivelAtividade]);
-  const metaKcal = Math.max(KCAL_MIN, Math.round(gastoTotalKcal + (e.ajusteKcal ?? AJUSTE_PADRAO[e.objetivo])));
-  // Ajuste efetivo: com o piso aplicado, o déficit real é menor que o pedido.
-  const ajusteKcal = metaKcal - gastoTotalKcal;
-
-  const proteinaGPorKg = PROTEINA_G_KG[e.objetivo];
-  const baseProteina = e.massaMagraKg ? e.massaMagraKg * (proteinaGPorKg + 0.4) : e.pesoKg * proteinaGPorKg;
-  const metaProteinaG = Math.round(baseProteina);
-
-  // Gordura 25–35% das kcal; carbo fecha o restante.
+/** Gordura 25–35% das kcal; o carboidrato fecha o restante. */
+export function macrosDaMeta(metaKcal: number, metaProteinaG: number) {
   const gorduraMinG = Math.round((metaKcal * 0.25) / 9);
   const gorduraMaxG = Math.round((metaKcal * 0.35) / 9);
   const kcalProteina = metaProteinaG * 4;
   const carboMinG = Math.max(50, Math.round((metaKcal - kcalProteina - gorduraMaxG * 9) / 4));
   const carboMaxG = Math.max(carboMinG, Math.round((metaKcal - kcalProteina - gorduraMinG * 9) / 4));
+  return { gorduraMinG, gorduraMaxG, carboMinG, carboMaxG, fibraG: Math.round((metaKcal / 1000) * 14) };
+}
 
-  const fibraG = Math.round((metaKcal / 1000) * 14);
+export function calcularMetas(e: EntradaMetas): Metas {
+  const tmbKcal = e.tmbMedidaKcal ?? tmbMifflin(e.sexo, e.pesoKg, e.alturaCm, e.idade);
+  const gastoTotalKcal = e.gastoMedidoKcal ?? Math.round(tmbKcal * FATOR_ATIVIDADE[e.nivelAtividade]);
+  const extra = e.extraTreinoMedioKcal ?? 0;
+  const metaKcal = Math.max(KCAL_MIN, Math.round(gastoTotalKcal + (e.ajusteKcal ?? AJUSTE_PADRAO[e.objetivo]) - extra));
+  // Ajuste efetivo: com o piso aplicado, o déficit real é menor que o pedido.
+  const ajusteKcal = metaKcal + extra - gastoTotalKcal;
+
+  const proteinaGPorKg = PROTEINA_G_KG[e.objetivo];
+  const baseProteina = e.massaMagraKg ? e.massaMagraKg * (proteinaGPorKg + 0.4) : e.pesoKg * proteinaGPorKg;
+  const metaProteinaG = Math.round(baseProteina);
+
   const aguaMl = Math.round(e.pesoKg * 35);
 
   return {
@@ -101,11 +108,7 @@ export function calcularMetas(e: EntradaMetas): Metas {
     metaKcal,
     metaProteinaG,
     proteinaGPorKg,
-    gorduraMinG,
-    gorduraMaxG,
-    carboMinG,
-    carboMaxG,
-    fibraG,
+    ...macrosDaMeta(metaKcal, metaProteinaG),
     aguaMl,
   };
 }

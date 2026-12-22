@@ -228,7 +228,7 @@ Configurações › Uso mostra a fração de tokens de entrada lidos do cache e 
 
 ### Recomendações (não implementadas)
 **Motor de metas**
-1. Gasto calórico adaptativo: estimar pelo peso real e pelas kcal registradas em 3 a 4 semanas.
+1. ~~Gasto calórico adaptativo~~ (feito, ver 7.5).
 2. Déficit em porcentagem do gasto, com alerta para ritmo acima de 1% do peso por semana.
 3. Proteína por peso ajustado quando o IMC for alto e não houver massa magra medida.
 4. TMB medida com validade (ex.: 90 dias ou variação de 5% do peso).
@@ -261,6 +261,18 @@ Configurações › Uso mostra a fração de tokens de entrada lidos do cache e 
 - **Classificação sem o coach**: pelo saldo do dia; ao repetir, mantém a pior avaliação anterior. O usuário pode trocar.
 - **Coach**: recebe porções, receitas e favoritas no contexto dinâmico; ferramentas `salvar_porcao`, `salvar_receita` e `salvar_favorita`.
 - **Dados**: banco na versão 7 com `favorites`, `recipes` e `portions`, incluídas no backup.
+
+## 7.5 Gasto calórico real (implementado em 2026-12-22)
+
+`src/lib/gasto.ts`: gasto = média de kcal registradas − variação diária do peso × 7700 kcal/kg, nos últimos 28 dias (sem hoje).
+
+- **Dados mínimos**: 21 dias de período, 14 dias completos e 60% de cobertura, 6 pesagens com 17 dias entre a primeira e a última.
+- **Dias incompletos ficam de fora**: abaixo de 60% da mediana de kcal, ou marcados pelo usuário no diário ("Faltam refeições neste dia"). Um dia em que falta só uma refeição pequena não é detectado sozinho.
+- **Margem de 90%** pelo erro da reta de peso e pela variação das kcal. O resultado é a média entre medição e fórmula, ponderada pela precisão de cada uma (erro típico da fórmula: 250 kcal).
+- **Simulação** (400 pessoas fictícias, balança com ruído de 0,5 kg, dias faltando ou pela metade): viés de −8 kcal, erro típico de 111 kcal contra 260 da fórmula, margem correta em 90% dos casos.
+- **Proteções**: gasto abaixo da TMB é tratado como registro incompleto e não altera metas; confiança baixa mantém a fórmula; na primeira semana de uso (perda de água) a confiança não chega a alta.
+- **Meta sugerida**: mantém o déficit combinado sobre o gasto real, desconta a média das kcal extras de treino, muda no máximo 300 kcal por vez, no mínimo 14 dias após a última aprovação, com déficit de até 25% e piso de 1200 kcal. Vira proposta de Combinados e só vale após aprovação. `gastoBaseKcal` guarda o gasto usado, para a revisão seguinte não descontar duas vezes.
+- **Coach**: recebe o gasto no contexto e `calcular_metas` passa a usá-lo.
 
 ## 8. Riscos e cuidados
 - **Precisão nutricional**: estimativas por foto têm erro alto; o app deve mostrar faixas e pedir confirmação de porções.

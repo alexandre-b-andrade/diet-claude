@@ -25,6 +25,7 @@ export default function Refeicoes() {
   const water = useLiveQuery(() => db.water.where("date").equals(date).toArray(), [date]);
   const combinados = useLiveQuery(getCombinadosAtivos, []);
   const treinos = useLiveQuery(() => db.activities.where("date").equals(date).count(), [date]);
+  const daily = useLiveQuery(() => db.daily.get(date), [date]);
   const [open, setOpen] = useState<number | null>(null);
 
   const totais = somarRefeicoes(meals ?? []);
@@ -66,6 +67,24 @@ export default function Refeicoes() {
           Fibras {totais.fibraG} g · Água {aguaMl} ml · Café {cafes} {cafes === 1 ? "xícara" : "xícaras"}
         </p>
       </Card>
+
+      {!!meals?.length && date < todayKey() && (
+        <label className="flex items-start gap-2 px-1 text-sm text-stone-700">
+          <input
+            type="checkbox"
+            className="mt-0.5 size-4 accent-brand-700"
+            checked={Boolean(daily?.diarioIncompleto)}
+            onChange={async (e) => {
+              const marcado = e.target.checked;
+              await db.daily.put({ ...(await db.daily.get(date)), date, diarioIncompleto: marcado, updatedAt: Date.now() });
+            }}
+          />
+          <span>
+            Faltam refeições neste dia
+            <span className="block text-xs text-stone-500">O dia fica fora do cálculo do seu gasto real.</span>
+          </span>
+        </label>
+      )}
 
       <Link to={`/rapido?date=${date}`} className="flex items-center justify-center gap-2 rounded-xl bg-brand-50 px-4 py-3 text-sm font-medium text-brand-800">
         <Zap size={16} /> Registro rápido
