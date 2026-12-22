@@ -13,8 +13,8 @@ describe("metas", () => {
   });
 
   it("idade a partir da data de nascimento", () => {
-    expect(idadeAnos("1986-05-10", new Date("2026-05-09"))).toBe(39);
-    expect(idadeAnos("1986-05-10", new Date("2026-05-10"))).toBe(40);
+    expect(idadeAnos("1986-05-10", new Date(2026, 4, 9))).toBe(39);
+    expect(idadeAnos("1986-05-10", new Date(2026, 4, 10))).toBe(40);
   });
 
   it("metas para emagrecer com atividade moderada", () => {

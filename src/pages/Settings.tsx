@@ -60,6 +60,8 @@ export default function SettingsPage() {
 
   /** Antes de substituir os dados, baixa um backup e guarda uma cópia interna. */
   async function preserveCurrent(prefix: string): Promise<number> {
+    // Em demonstração, os dados atuais são fictícios e a cópia interna guarda os reais: não sobrescrever.
+    if (isDemoActive()) return 0;
     const cur = await exportBackup();
     const n = backupSize(cur);
     if (n > 0) {
@@ -70,6 +72,10 @@ export default function SettingsPage() {
   }
 
   const [demoActive, setDemo] = useState(isDemoActive);
+  // Cópia feita antes da última substituição (demonstração ou importação).
+  const [copia, setCopia] = useState<{ em: number; n: number } | null>(null);
+  const lerCopia = () => getSnapshot(PRE_DEMO).then((s) => setCopia(s ? { em: s.createdAt, n: backupSize(s.backup) } : null));
+  useEffect(() => void lerCopia(), []);
   useEffect(() => {
     const l = () => setDemo(isDemoActive());
     window.addEventListener("dietcoach:demo", l);
@@ -78,8 +84,11 @@ export default function SettingsPage() {
 
   async function restoreMine() {
     const snap = await getSnapshot(PRE_DEMO);
-    if (!confirm(snap ? "Restaurar seus dados salvos antes da demonstração? Os dados de demonstração serão apagados." : "Não há cópia interna dos seus dados. Apagar os dados de demonstração e começar do zero?")) return;
+    const emDemo = isDemoActive();
+    if (!snap && !emDemo) return;
+    if (!confirm(snap ? (emDemo ? "Restaurar seus dados salvos antes da demonstração? Os dados de demonstração serão apagados." : "Voltar para a cópia anterior? Os dados atuais serão substituídos; um arquivo com eles será baixado antes.") : "Não há cópia interna dos seus dados. Apagar os dados de demonstração e começar do zero?")) return;
     if (snap) {
+      if (!emDemo) await doExport();
       await importBackup(snap.backup, "substituir");
       await deleteSnapshot(PRE_DEMO);
       setBackupMsg(`Seus dados foram restaurados (${backupSize(snap.backup)} registros).`);
@@ -88,6 +97,7 @@ export default function SettingsPage() {
       setBackupMsg("Dados de demonstração apagados.");
     }
     setDemoActive(false);
+    void lerCopia();
   }
 
   async function doImport(file: File | undefined, modo: "substituir" | "mesclar") {
@@ -95,12 +105,14 @@ export default function SettingsPage() {
     try {
       const json = JSON.parse(await file.text());
       if (!validateBackup(json)) throw new Error("Arquivo não é um backup do Diet Coach.");
+      if (modo === "mesclar" && isDemoActive()) throw new Error("você está na demonstração. Restaure seus dados antes de mesclar um backup.");
       if (modo === "substituir") {
-        if (!confirm("Substituir TODOS os dados deste aparelho pelo backup? Um arquivo com os dados atuais será baixado antes, por segurança.")) return;
+        if (!confirm(isDemoActive() ? "Substituir a demonstração pelo backup? Seus dados de antes da demonstração continuam guardados neste aparelho." : "Substituir TODOS os dados deste aparelho pelo backup? Um arquivo com os dados atuais será baixado antes, por segurança.")) return;
         await preserveCurrent("diet-coach-antes-de-importar");
       }
       const counts = await importBackup(json, modo);
       if (isDemoActive()) setDemoActive(false);
+      void lerCopia();
       setBackupMsg(`Importado (${modo}): ${Object.entries(counts).map(([k, v]) => `${k} ${v}`).join(", ")}.`);
     } catch (e) {
       setBackupMsg(`Erro ao importar: ${(e as Error).message}`);
@@ -112,7 +124,8 @@ export default function SettingsPage() {
   const DIAS = ["D", "S", "T", "Q", "Q", "S", "S"];
 
   async function loadDemo() {
-    if (!confirm("Carregar a demonstração substitui os dados deste aparelho. Antes disso, o app baixa um backup dos seus dados e guarda uma cópia interna para você restaurar depois. Continuar?")) return;
+    if (!confirm(isDemoActive() ? "Recarregar a demonstração? Seus dados reais continuam guardados." : "Carregar a demonstração substitui os dados deste aparelho. Antes disso, o app baixa um backup dos seus dados e guarda uma cópia interna para você restaurar depois. Continuar?")) return;
+    const jaEmDemo = isDemoActive();
     const n = await preserveCurrent("diet-coach-meus-dados-antes-demo");
     const b = buildDemoBackup();
     await importBackup(b, "substituir");
@@ -120,7 +133,9 @@ export default function SettingsPage() {
     setBackupMsg(
       n > 0
         ? `Demonstração carregada. Seus ${n} registros foram salvos em um arquivo baixado e em uma cópia interna: use "Restaurar meus dados" para voltar.`
-        : "Demonstração carregada. Não havia dados anteriores neste aparelho.",
+        : jaEmDemo
+          ? "Demonstração recarregada. Seus dados reais continuam guardados."
+          : "Demonstração carregada. Não havia dados anteriores neste aparelho.",
     );
     location.hash = "#/hoje";
   }
@@ -505,6 +520,18 @@ export default function SettingsPage() {
             </Card>
           )}
 
+          {!demoActive && copia && (
+            <Card>
+              <p className="text-sm font-medium text-stone-800">Cópia anterior neste aparelho</p>
+              <p className="mt-1 text-sm text-stone-600">
+                {copia.n} registros, guardados em {new Date(copia.em).toLocaleDateString("pt-BR")} antes de uma importação ou demonstração.
+              </p>
+              <Button variant="ghost" className="mt-3" onClick={restoreMine}>
+                Voltar para esta cópia
+              </Button>
+            </Card>
+          )}
+
           <Card title="Demonstração">
             <p className="text-sm text-stone-600">
               Dados fictícios de uma usuária (Marina) com 8 semanas de refeições, peso, cintura, bioimpedância, treinos, exames, documentos, fechamentos semanais e conversas, com datas relativas a hoje. Útil para mostrar o app a outras pessoas.
@@ -528,6 +555,9 @@ export default function SettingsPage() {
               onClick={async () => {
                 if (confirm("Apagar todas as conversas e registros deste aparelho? Esta ação não pode ser desfeita.")) {
                   await wipeAllData();
+                  // Na demonstração, a cópia interna são os dados reais: só sai pelo botão de restaurar.
+                  if (!isDemoActive()) await deleteSnapshot(PRE_DEMO);
+                  void lerCopia();
                 }
               }}
             >

@@ -175,6 +175,11 @@ function FoodForm({ onSaved }: { onSaved: () => void }) {
 function Scanner({ onDetect, onCancel }: { onDetect: (code: string) => void; onCancel: () => void }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [err, setErr] = useState<string | null>(null);
+  // Em ref para a câmera não reiniciar a cada renderização da tela.
+  const detectRef = useRef(onDetect);
+  useEffect(() => {
+    detectRef.current = onDetect;
+  });
 
   useEffect(() => {
     let stream: MediaStream | null = null;
@@ -183,6 +188,11 @@ function Scanner({ onDetect, onCancel }: { onDetect: (code: string) => void; onC
     (async () => {
       try {
         stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+        if (done) {
+          // Saiu da tela antes de a permissão ser concedida: desliga a câmera.
+          stream.getTracks().forEach((t) => t.stop());
+          return;
+        }
         if (videoRef.current) {
           videoRef.current.srcObject = stream;
           await videoRef.current.play();
@@ -196,7 +206,7 @@ function Scanner({ onDetect, onCancel }: { onDetect: (code: string) => void; onC
             const codes = await detector.detect(videoRef.current);
             if (codes.length) {
               done = true;
-              onDetect(codes[0].rawValue);
+              detectRef.current(codes[0].rawValue);
               return;
             }
           } catch {
@@ -214,7 +224,7 @@ function Scanner({ onDetect, onCancel }: { onDetect: (code: string) => void; onC
       cancelAnimationFrame(raf);
       stream?.getTracks().forEach((t) => t.stop());
     };
-  }, [onDetect]);
+  }, []);
 
   return (
     <div className="mt-2">

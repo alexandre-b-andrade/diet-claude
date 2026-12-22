@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { db } from "../lib/db";
+import { dataStr } from "./schema";
 import type { CoachTool } from "./tools";
 
 function tool<S extends z.ZodType>(t: CoachTool<S>): CoachTool<S> {
@@ -12,8 +13,8 @@ export const salvarFechamento = tool({
   description:
     "Salva o fechamento de uma semana (segunda a domingo): resumo em Markdown do que aconteceu, o que funcionou, o que ajustar, e os ajustes propostos. Se houver mudança de metas, proponha também com propor_combinados. Chame uma vez por semana fechada; se já existir fechamento para a semana, ele é substituído.",
   schema: z.object({
-    semanaInicio: z.string().describe("Segunda-feira, YYYY-MM-DD"),
-    semanaFim: z.string().describe("Domingo, YYYY-MM-DD"),
+    semanaInicio: dataStr().describe("Segunda-feira, YYYY-MM-DD"),
+    semanaFim: dataStr().describe("Domingo, YYYY-MM-DD"),
     resumo: z.string().describe("Markdown: números da semana, análise, destaques"),
     ajustes: opt(z.string().describe("Ajustes combinados para a próxima semana, em itens curtos")),
     metricas: opt(z.record(z.string(), z.union([z.number(), z.string(), z.null()]))),

@@ -4,7 +4,8 @@
  * troque de aba; a tela de chat apenas se inscreve para mostrar o progresso.
  */
 import { useSyncExternalStore } from "react";
-import type { ToolEvent } from "./claude";
+import type { Attachment } from "./attachments";
+import { ABORTED, type ToolEvent } from "./claude";
 
 export interface StreamingState {
   text: string;
@@ -17,6 +18,8 @@ interface RunEntry {
   controller: AbortController | null;
   /** Resposta terminou enquanto o usuário não estava vendo esta conversa. */
   unseen: boolean;
+  /** Anexos da última mensagem, para "Tentar novamente" reenviar a foto. */
+  attachments: Attachment[];
 }
 
 const runs = new Map<number, RunEntry>();
@@ -25,7 +28,18 @@ const listeners = new Set<() => void>();
 let viewing: number | undefined;
 let version = 0;
 
+/** Intervalo mínimo entre atualizações da tela durante o streaming. */
+const EMIT_MS = 60;
+let pending: ReturnType<typeof setTimeout> | undefined;
+
+/** Junta os trechos que chegam em rajada: redesenhar a cada token trava celulares simples. */
+function emitSoon() {
+  pending ??= setTimeout(emit, EMIT_MS);
+}
+
 function emit() {
+  clearTimeout(pending);
+  pending = undefined;
   version++;
   listeners.forEach((l) => l());
 }
@@ -33,7 +47,7 @@ function emit() {
 function entry(id: number): RunEntry {
   let e = runs.get(id);
   if (!e) {
-    e = { streaming: null, error: null, controller: null, unseen: false };
+    e = { streaming: null, error: null, controller: null, unseen: false, attachments: [] };
     runs.set(id, e);
   }
   return e;
@@ -48,12 +62,21 @@ export function isRunning(id: number): boolean {
   return Boolean(runs.get(id)?.controller);
 }
 
-export function beginRun(id: number): AbortController | null {
+export function hasActiveRuns(): boolean {
+  return [...runs.values()].some((e) => e.controller);
+}
+
+export function lastAttachments(id: number): Attachment[] {
+  return runs.get(id)?.attachments ?? [];
+}
+
+export function beginRun(id: number, attachments: Attachment[] = []): AbortController | null {
   const e = entry(id);
   if (e.controller) return null; // já há uma resposta em andamento nesta conversa
   e.controller = new AbortController();
   e.streaming = { text: "", toolEvents: [] };
   e.error = null;
+  e.attachments = attachments;
   e.unseen = false;
   emit();
   return e.controller;
@@ -62,7 +85,7 @@ export function beginRun(id: number): AbortController | null {
 export function updateRun(id: number, s: StreamingState) {
   const e = entry(id);
   e.streaming = { text: s.text, toolEvents: [...s.toolEvents] };
-  emit();
+  emitSoon();
 }
 
 type ReplyListener = (id: number, text: string, error: string | null) => void;
@@ -75,10 +98,11 @@ export function setReplyAwayListener(l: ReplyListener | null) {
 
 export function endRun(id: number, error: string | null = null, text = "") {
   const e = entry(id);
-  const aborted = error === "Resposta interrompida.";
+  const aborted = error === ABORTED;
   e.controller = null;
   e.streaming = null;
   e.error = error;
+  if (!error) e.attachments = [];
   // Fora da conversa ou com o app em segundo plano: conta como não vista e avisa.
   const away = viewing !== id || (typeof document !== "undefined" && document.visibilityState !== "visible");
   e.unseen = viewing !== id;

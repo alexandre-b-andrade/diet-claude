@@ -41,7 +41,7 @@ export function gerarInsights(i: InsightInput): Insight[] {
       const acima = regs.filter((x) => x.t.kcal > (c.metaKcal + (x.treino ? c.treinoAjusteKcal : 0)) * 1.1).length;
       if (acima >= 3) out.push({ nivel: "atencao", texto: `Calorias mais de 10% acima da meta em ${acima} dias. Veja onde estão os extras no diário.` });
       const dentro = regs.filter((x) => x.t.kcal <= (c.metaKcal + (x.treino ? c.treinoAjusteKcal : 0)) * 1.05).length;
-      if (dentro === regs.length && regs.length >= 4) out.push({ nivel: "positivo", texto: `${dentro} dias seguidos dentro da meta calórica.` });
+      if (dentro === regs.length && regs.length >= 4) out.push({ nivel: "positivo", texto: `Todos os ${dentro} dias registrados dentro da meta calórica.` });
     }
     const semRegistro = dias.filter((d) => d !== i.hoje && !i.meals7.some((m) => m.date === d)).length;
     if (semRegistro >= 3) out.push({ nivel: "info", texto: `${semRegistro} dos últimos 6 dias sem refeições registradas. O saldo e o fechamento ficam imprecisos.` });

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { db, type DocumentoTipo } from "../lib/db";
+import { dataStr } from "./schema";
 import type { CoachTool } from "./tools";
 
 function tool<S extends z.ZodType>(t: CoachTool<S>): CoachTool<S> {
@@ -16,7 +17,7 @@ export const salvarDocumento = tool({
   schema: z.object({
     titulo: z.string(),
     tipo: z.enum(TIPOS),
-    data: opt(z.string().describe("Data do documento, YYYY-MM-DD")),
+    data: opt(dataStr().describe("Data do documento, YYYY-MM-DD")),
     resumo: z.string().describe("Resumo estruturado em Markdown"),
     dados: opt(z.string().describe("JSON em texto com os dados extraídos, se útil")),
     arquivoNome: opt(z.string()),
@@ -44,7 +45,7 @@ export const atualizarDocumento = tool({
     id: z.number(),
     titulo: opt(z.string()),
     tipo: opt(z.enum(TIPOS)),
-    data: opt(z.string()),
+    data: opt(dataStr()),
     resumo: opt(z.string()),
     dados: opt(z.string()),
   }),

@@ -49,6 +49,7 @@ export function metricasSemana(
 ): MetricasSemana {
   const dias: string[] = [];
   for (let d = inicio; d <= fim; d = addDays(d, 1)) dias.push(d);
+  const daSemana = meals.filter((m) => m.date >= inicio && m.date <= fim);
   const porDia = dias.map((d) => {
     const ms = meals.filter((m) => m.date === d);
     const treino = activities.some((a) => a.date === d);
@@ -76,9 +77,9 @@ export function metricasSemana(
     mediaGorduraG: avg((x) => x.t.gorduraG),
     diasDentroKcal: reg.filter((x) => x.meta !== null && x.t.kcal <= x.meta * 1.05).length,
     diasProteinaOk: combinados ? reg.filter((x) => x.t.proteinaG >= combinados.metaProteinaG * 0.9).length : 0,
-    refeicoesFora: meals.filter((m) => m.classificacao === "fora").length,
-    refeicoesAtencao: meals.filter((m) => m.classificacao === "atencao").length,
-    totalRefeicoes: meals.length,
+    refeicoesFora: daSemana.filter((m) => m.classificacao === "fora").length,
+    refeicoesAtencao: daSemana.filter((m) => m.classificacao === "atencao").length,
+    totalRefeicoes: daSemana.length,
     mediaAguaMl: aguaDias.length ? Math.round(aguaDias.reduce((s, x) => s + x.agua, 0) / aguaDias.length) : null,
     treinos: acts.length,
     minutosTreino: acts.reduce((s, a) => s + a.duracaoMin, 0),

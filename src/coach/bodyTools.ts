@@ -1,7 +1,10 @@
 import { z } from "zod";
-import { db, upsertProfile, type Measurement, type MedidaTipo } from "../lib/db";
+import { db, type Measurement, type MedidaTipo } from "../lib/db";
 import { addDays, todayKey } from "../lib/dates";
 import { mediaMovel, projecao, tendencia, umPorDia } from "../lib/body";
+import { bioNoPerfil, medidaNoPerfil } from "../lib/bodySync";
+import { LIMITES } from "../lib/limits";
+import { dataStr, faixa } from "./schema";
 import type { CoachTool } from "./tools";
 
 function tool<S extends z.ZodType>(t: CoachTool<S>): CoachTool<S> {
@@ -14,13 +17,11 @@ const MEDIDAS: [MedidaTipo, ...MedidaTipo[]] = ["peso", "cintura", "quadril", "p
 export const registrarPeso = tool({
   name: "registrar_peso",
   description: "Registra o peso do dia em kg (padrão hoje) e atualiza o peso atual do perfil. Retorna média de 7 dias, tendência semanal e projeção da meta.",
-  schema: z.object({ pesoKg: z.number().positive(), date: opt(z.string()), notas: opt(z.string()) }),
+  schema: z.object({ pesoKg: faixa(LIMITES.peso), date: opt(dataStr()), notas: opt(z.string()) }),
   async run(input) {
     const date = input.date ?? todayKey();
     await db.measurements.add({ date, tipo: "peso", valor: input.pesoKg, notas: input.notas ?? undefined, createdAt: Date.now() });
-    if (date === todayKey() || !(await db.measurements.where("tipo").equals("peso").filter((m) => m.date > date).first())) {
-      await upsertProfile({ pesoAtualKg: input.pesoKg });
-    }
+    await medidaNoPerfil("peso", date, input.pesoKg);
     const resumo = await resumoPeso();
     return { result: JSON.stringify({ ok: true, ...resumo }), summary: `Peso registrado: ${input.pesoKg} kg` };
   },
@@ -29,11 +30,11 @@ export const registrarPeso = tool({
 export const registrarMedida = tool({
   name: "registrar_medida",
   description: "Registra uma medida corporal em cm: cintura, quadril, pescoço, peito, braço ou coxa (padrão hoje). Cintura também atualiza o perfil.",
-  schema: z.object({ tipo: z.enum(MEDIDAS.filter((m) => m !== "peso") as [MedidaTipo, ...MedidaTipo[]]), valorCm: z.number().positive(), date: opt(z.string()), notas: opt(z.string()) }),
+  schema: z.object({ tipo: z.enum(MEDIDAS.filter((m) => m !== "peso") as [MedidaTipo, ...MedidaTipo[]]), valorCm: faixa(LIMITES.medidaCm), date: opt(dataStr()), notas: opt(z.string()) }),
   async run(input) {
     const date = input.date ?? todayKey();
     await db.measurements.add({ date, tipo: input.tipo, valor: input.valorCm, notas: input.notas ?? undefined, createdAt: Date.now() });
-    if (input.tipo === "cintura") await upsertProfile({ cinturaCm: input.valorCm });
+    if (input.tipo === "cintura") await medidaNoPerfil("cintura", date, input.valorCm);
     const hist = umPorDia(await db.measurements.where("tipo").equals(input.tipo).toArray());
     const t = tendencia(hist, 56);
     return {
@@ -48,16 +49,16 @@ export const registrarBioimpedancia = tool({
   description:
     "Registra uma bioimpedância (balança ou laudo): % gordura, massa gorda, massa magra, massa muscular, gordura visceral, água, TMB, idade metabólica. Atualiza o perfil e registra o peso se informado. Retorna a medição anterior para comparação.",
   schema: z.object({
-    date: opt(z.string()),
-    pesoKg: opt(z.number()),
-    gorduraPct: opt(z.number()),
-    massaGordaKg: opt(z.number()),
-    massaMagraKg: opt(z.number()),
-    massaMuscularKg: opt(z.number()),
-    gorduraVisceral: opt(z.number()),
-    aguaPct: opt(z.number()),
-    tmbKcal: opt(z.number()),
-    idadeMetabolica: opt(z.number()),
+    date: opt(dataStr()),
+    pesoKg: opt(faixa(LIMITES.peso)),
+    gorduraPct: opt(faixa(LIMITES.pct)),
+    massaGordaKg: opt(faixa(LIMITES.massaKg)),
+    massaMagraKg: opt(faixa(LIMITES.massaKg)),
+    massaMuscularKg: opt(faixa(LIMITES.massaKg)),
+    gorduraVisceral: opt(faixa(LIMITES.gorduraVisceral)),
+    aguaPct: opt(faixa(LIMITES.pct)),
+    tmbKcal: opt(faixa(LIMITES.tmbKcal)),
+    idadeMetabolica: opt(faixa(LIMITES.idadeMetabolica)),
     fonte: opt(z.string().describe("Ex.: balança Xiaomi, laudo InBody")),
   }),
   async run(input) {
@@ -67,9 +68,10 @@ export const registrarBioimpedancia = tool({
     const id = await db.bioimpedance.add({ ...(entry as object), date, createdAt: Date.now() });
     if (input.pesoKg) {
       await db.measurements.add({ date, tipo: "peso", valor: input.pesoKg, createdAt: Date.now(), notas: "bioimpedância" });
+      await medidaNoPerfil("peso", date, input.pesoKg);
     }
-    const { date: _d, fonte: _f, pesoKg, ...bio } = entry as { date: string; fonte?: string; pesoKg?: number } & Record<string, number | undefined>;
-    await upsertProfile({ bioimpedancia: { data: date, ...bio }, ...(pesoKg ? { pesoAtualKg: pesoKg } : {}) });
+    const { date: _d, fonte: _f, pesoKg: _p, ...bio } = entry as { date: string; fonte?: string; pesoKg?: number } & Record<string, number | undefined>;
+    await bioNoPerfil(date, bio);
     return {
       result: JSON.stringify({ ok: true, id, atual: { ...entry }, anterior }),
       summary: `Bioimpedância registrada${input.gorduraPct ? `: ${input.gorduraPct}% gordura` : ""}`,
@@ -85,7 +87,7 @@ export const registrarTreino = tool({
     duracaoMin: z.number().int().positive(),
     intensidade: z.enum(["leve", "moderada", "intensa"]),
     kcal: opt(z.number().describe("Gasto estimado, se o usuário informar (relógio/app)")),
-    date: opt(z.string()),
+    date: opt(dataStr()),
     notas: opt(z.string()),
   }),
   async run(input) {
@@ -110,7 +112,7 @@ export const registrarTreino = tool({
 export const registrarDia = tool({
   name: "registrar_dia",
   description: "Registra sono (horas) e/ou passos do dia (padrão hoje).",
-  schema: z.object({ date: opt(z.string()), sonoHoras: opt(z.number()), passos: opt(z.number().int()), notas: opt(z.string()) }),
+  schema: z.object({ date: opt(dataStr()), sonoHoras: opt(faixa([0, 24])), passos: opt(z.number().int().min(0)), notas: opt(z.string()) }),
   async run(input) {
     const date = input.date ?? todayKey();
     const cur = await db.daily.get(date);
@@ -134,7 +136,7 @@ export const registrarExame = tool({
     valor: z.number(),
     unidade: opt(z.string()),
     referencia: opt(z.string()),
-    date: opt(z.string()),
+    date: opt(dataStr()),
     notas: opt(z.string()),
   }),
   async run(input) {

@@ -43,6 +43,8 @@ export interface RunTurnOptions {
   tools: CoachTool[];
   onText: (delta: string) => void;
   onToolEvent?: (ev: ToolEvent) => void;
+  /** Uso acumulado após cada chamada, para contabilizar o custo mesmo se a resposta falhar depois. */
+  onUsage?: (usage: TokenUsage) => void;
   signal?: AbortSignal;
 }
 
@@ -130,7 +132,8 @@ export async function runTurn(opts: RunTurnOptions): Promise<RunTurnResult> {
       watchdog.abort();
     }, SILENCE_TIMEOUT_MS);
   };
-  opts.signal?.addEventListener("abort", () => watchdog.abort(), { once: true });
+  if (opts.signal?.aborted) watchdog.abort(); // parado antes de começar (ex.: durante o resumo)
+  else opts.signal?.addEventListener("abort", () => watchdog.abort(), { once: true });
 
   try {
   for (let round = 0; round <= MAX_TOOL_ROUNDS; round++) {
@@ -177,6 +180,7 @@ export async function runTurn(opts: RunTurnOptions): Promise<RunTurnResult> {
     usage.outputTokens += message.usage.output_tokens;
     usage.cacheWriteTokens += message.usage.cache_creation_input_tokens ?? 0;
     usage.cacheReadTokens += message.usage.cache_read_input_tokens ?? 0;
+    opts.onUsage?.({ ...usage });
 
     if (message.stop_reason === "pause_turn") {
       messages.push({ role: "assistant", content: message.content });
@@ -260,8 +264,17 @@ function zodToInputSchema(schema: CoachTool["schema"]): BetaTool["input_schema"]
   return { ...json, type: "object" } as BetaTool["input_schema"];
 }
 
+export const ABORTED = "Resposta interrompida.";
+
 /** Mensagem amigável para erros da API. */
 export function describeError(err: unknown): string {
+  // Precisa vir antes de APIError, da qual herda.
+  if (err instanceof Anthropic.APIUserAbortError) return ABORTED;
+  if (err instanceof Anthropic.APIError) {
+    if (/credit balance/i.test(err.message)) return "Sua conta da Anthropic está sem créditos. Adicione em console.anthropic.com › Billing.";
+    if (err.status === 529 || /overloaded/i.test(err.message)) return "A API da Anthropic está sobrecarregada agora. Tente de novo em alguns instantes.";
+    if (err.status === 413) return "O anexo é grande demais para a API. Envie um arquivo menor.";
+  }
   if (err instanceof Anthropic.AuthenticationError) return "API key inválida ou revogada. Verifique em Configurações.";
   if (err instanceof Anthropic.PermissionDeniedError) return "Esta chave não tem permissão para usar o modelo escolhido.";
   if (err instanceof Anthropic.RateLimitError) return "Limite de requisições atingido. Aguarde um pouco e tente de novo.";
@@ -269,7 +282,7 @@ export function describeError(err: unknown): string {
   if (err instanceof Anthropic.APIConnectionError) return "Sem conexão com a API. Verifique sua internet.";
   if (err instanceof Anthropic.APIError) return `Erro da API (${err.status ?? "?"}): ${err.message}`;
   if (err instanceof SilenceTimeoutError) return `${err.message} Verifique a conexão e tente de novo.`;
-  if (err instanceof Error && err.name === "AbortError") return "Resposta interrompida.";
+  if (err instanceof Error && err.name === "AbortError") return ABORTED;
   if (err instanceof Error) return `${err.name && err.name !== "Error" ? `${err.name}: ` : ""}${err.message}`;
   return "Erro inesperado. Tente novamente.";
 }

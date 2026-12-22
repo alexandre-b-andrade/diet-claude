@@ -7,7 +7,9 @@ import {
   type Combinados,
   type Profile,
 } from "../lib/db";
+import { KCAL_MIN, LIMITES } from "../lib/limits";
 import { calcularMetas, idadeAnos } from "../lib/metas";
+import { dataStr, faixa, naoNeg } from "./schema";
 
 /** Uma ferramenta que o coach pode chamar; executa no aparelho e grava no banco local. */
 export interface CoachTool<S extends z.ZodType = z.ZodType> {
@@ -24,15 +26,15 @@ function tool<S extends z.ZodType>(t: CoachTool<S>): CoachTool<S> {
 const opt = <T extends z.ZodType>(s: T) => s.nullish();
 
 const bioimpedanciaSchema = z.object({
-  data: opt(z.string().describe("Data da medição, YYYY-MM-DD")),
-  gorduraPct: opt(z.number()),
-  massaGordaKg: opt(z.number()),
-  massaMagraKg: opt(z.number()),
-  massaMuscularKg: opt(z.number()),
-  gorduraVisceral: opt(z.number()),
-  aguaPct: opt(z.number()),
-  tmbKcal: opt(z.number()),
-  idadeMetabolica: opt(z.number()),
+  data: opt(dataStr().describe("Data da medição, YYYY-MM-DD")),
+  gorduraPct: opt(faixa(LIMITES.pct)),
+  massaGordaKg: opt(faixa(LIMITES.massaKg)),
+  massaMagraKg: opt(faixa(LIMITES.massaKg)),
+  massaMuscularKg: opt(faixa(LIMITES.massaKg)),
+  gorduraVisceral: opt(faixa(LIMITES.gorduraVisceral)),
+  aguaPct: opt(faixa(LIMITES.pct)),
+  tmbKcal: opt(faixa(LIMITES.tmbKcal)),
+  idadeMetabolica: opt(faixa(LIMITES.idadeMetabolica)),
 });
 
 export const atualizarPerfil = tool({
@@ -42,12 +44,12 @@ export const atualizarPerfil = tool({
   schema: z.object({
     nome: opt(z.string()),
     sexo: opt(z.enum(["masculino", "feminino", "outro"])),
-    nascimento: opt(z.string().describe("YYYY-MM-DD")),
-    alturaCm: opt(z.number()),
-    pesoAtualKg: opt(z.number()),
-    cinturaCm: opt(z.number()),
+    nascimento: opt(dataStr().describe("YYYY-MM-DD")),
+    alturaCm: opt(faixa(LIMITES.alturaCm).describe("Em centímetros, ex. 175")),
+    pesoAtualKg: opt(faixa(LIMITES.peso)),
+    cinturaCm: opt(faixa(LIMITES.medidaCm)),
     objetivo: opt(z.enum(["emagrecer", "manter", "ganhar_massa", "saude"])),
-    metaPesoKg: opt(z.number()),
+    metaPesoKg: opt(faixa(LIMITES.peso)),
     prazo: opt(z.string().describe("Prazo desejado em texto, ex. '3 meses' ou '2026-12-31'")),
     metaDetalhes: opt(z.string().describe("Outras metas: % gordura, cintura, saúde")),
     nivelAtividade: opt(z.enum(["sedentario", "leve", "moderado", "intenso", "muito_intenso"])),
@@ -90,7 +92,7 @@ export const calcularMetasTool = tool({
     const p = await getProfile();
     const faltam: string[] = [];
     if (!p?.sexo) faltam.push("sexo");
-    if (!p?.nascimento) faltam.push("nascimento");
+    if (!p?.nascimento || !Number.isFinite(idadeAnos(p.nascimento))) faltam.push("nascimento");
     if (!p?.alturaCm) faltam.push("alturaCm");
     if (!p?.pesoAtualKg) faltam.push("pesoAtualKg");
     if (!p?.nivelAtividade) faltam.push("nivelAtividade");
@@ -124,14 +126,14 @@ export const proporCombinados = tool({
   description:
     "Grava uma nova versão dos Combinados (metas e regras de acompanhamento) para o usuário revisar e aprovar na tela Combinados. Use após calcular_metas e após alinhar com o usuário. Cada chamada cria uma nova versão; a anterior fica como histórico.",
   schema: z.object({
-    metaKcal: z.number(),
-    metaProteinaG: z.number(),
-    carboMinG: z.number(),
-    carboMaxG: z.number(),
-    gorduraMinG: z.number(),
-    gorduraMaxG: z.number(),
-    fibraG: opt(z.number()),
-    aguaMl: opt(z.number()),
+    metaKcal: faixa([KCAL_MIN, 6000]),
+    metaProteinaG: faixa([20, 500]),
+    carboMinG: naoNeg(),
+    carboMaxG: naoNeg(),
+    gorduraMinG: naoNeg(),
+    gorduraMaxG: naoNeg(),
+    fibraG: opt(naoNeg()),
+    aguaMl: opt(naoNeg()),
     refeicoes: z
       .array(z.object({ nome: z.string(), horario: z.string().describe("HH:MM ou faixa"), descricao: opt(z.string()) }))
       .describe("Refeições do dia com horários"),

@@ -4,6 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { MessageCircle, Pencil, Plus, Search, Trash2, X } from "lucide-react";
 import { Input } from "./ui";
 import { db, type ChatMessage, type Conversation } from "../lib/db";
+import { stopRun } from "../lib/coachRuns";
 import { normalize } from "../lib/foods";
 import { useT } from "../i18n";
 
@@ -26,7 +27,9 @@ export default function ConversationsPanel({ open, onClose, currentId, onNew }: 
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<Hit[] | null>(null);
   const conversations = useLiveQuery(async () => (await db.conversations.toArray()).sort((a, b) => b.updatedAt - a.updatedAt), []);
+  // Só lê as mensagens com o painel aberto: fechado, isto rodaria a cada mensagem gravada.
   const lastMessages = useLiveQuery(async () => {
+    if (!open) return undefined;
     const all = await db.messages.toArray();
     const byConv = new Map<number, ChatMessage>();
     for (const m of all) {
@@ -37,7 +40,7 @@ export default function ConversationsPanel({ open, onClose, currentId, onNew }: 
     const counts = new Map<number, number>();
     for (const m of all) counts.set(m.conversationId, (counts.get(m.conversationId) ?? 0) + (m.hidden ? 0 : 1));
     return { byConv, counts };
-  }, []);
+  }, [open]);
 
   // Busca por texto em todas as mensagens, sem acento e sem caixa.
   useEffect(() => {
@@ -78,6 +81,7 @@ export default function ConversationsPanel({ open, onClose, currentId, onNew }: 
 
   async function remove(c: Conversation) {
     if (!confirm(t("chat.deleteConfirm", { title: c.title }))) return;
+    stopRun(c.id!);
     await db.transaction("rw", db.conversations, db.messages, async () => {
       await db.messages.where("conversationId").equals(c.id!).delete();
       await db.conversations.delete(c.id!);

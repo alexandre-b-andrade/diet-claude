@@ -217,6 +217,42 @@ Ordem do prefixo na API: `tools` → `system` → `messages`. O app organiza a r
 
 Configurações › Uso mostra a fração de tokens de entrada lidos do cache e a economia estimada do mês. TTL de 5 minutos: cobre as sequências de mensagens de uma mesma sessão; o TTL de 1 hora custa o dobro na gravação e só compensa com uso contínuo.
 
+## 7.3 Revisão geral (2026-12-22)
+
+### Corrigido
+- **Dados**: mesclar backup não sobrescreve mais registros de outro aparelho; recarregar a demonstração não perde a cópia dos dados reais; o app pede armazenamento persistente; rascunho e anexos sobrevivem à troca de aba; atualização do app não interrompe mais uma resposta.
+- **Coach**: resposta vazia ou recusada não trava mais a conversa; "Tentar novamente" reenvia a foto e avisa o que já foi gravado; Parar não aparece mais como erro; custo de respostas interrompidas é contado; mensagens claras para falta de crédito, sobrecarga e foto HEIC.
+- **Cálculos**: decimais com vírgula nos formulários; idade no fuso local; refeições por semana no relatório; medida antiga não altera o peso atual; faixas plausíveis e datas validadas nas ferramentas; meta mínima de 1200 kcal nas propostas; busca de alimentos no plural.
+- **Fluxo**: proposta de Combinados pode ser descartada; não é possível aprovar metas vazias.
+- **Segurança**: política de conteúdo (CSP), imagens remotas bloqueadas nas respostas, dependências atualizadas, câmera desligada ao sair do leitor.
+
+### Recomendações (não implementadas)
+**Motor de metas**
+1. Gasto calórico adaptativo: estimar pelo peso real e pelas kcal registradas em 3 a 4 semanas.
+2. Déficit em porcentagem do gasto, com alerta para ritmo acima de 1% do peso por semana.
+3. Proteína por peso ajustado quando o IMC for alto e não houver massa magra medida.
+4. TMB medida com validade (ex.: 90 dias ou variação de 5% do peso).
+5. Não contar dias com registro incompleto como "dentro da meta".
+6. Avisar quando proteína, gordura e carboidrato somados não fecham com a meta calórica.
+
+**Processo**
+7. Registro rápido sem API: repetir refeição, favoritos e "igual a ontem".
+8. Lembrete de backup quando o último tiver mais de 14 dias.
+9. Desfazer depois de apagar um registro.
+10. Guia de primeiro uso.
+11. Validar a chave ao trocá-la em Configurações.
+12. Testes de navegador no CI.
+
+**Interface**
+13. Card de instalação recolhido, para o saldo do dia aparecer primeiro.
+14. Resumo do coach na tela Hoje: próxima refeição e o que falta.
+15. Textos de 10 px maiores e com mais contraste; áreas de toque de 44 px.
+16. Vírgula decimal em todas as telas (hoje algumas mostram ponto).
+17. Abas de Registros em uma linha.
+18. Modo escuro.
+19. Enter para nova linha no teclado do celular.
+20. Dividir o pacote principal por tela, para abrir mais rápido.
+
 ## 8. Riscos e cuidados
 - **Precisão nutricional**: estimativas por foto têm erro alto; o app deve mostrar faixas e pedir confirmação de porções.
 - **Saúde**: o coach não prescreve dietas restritivas severas, suplementos ou medicamentos; encaminha para profissional em sinais de alerta (perda de peso muito rápida, TCA, gestação, condições crônicas).

@@ -18,10 +18,11 @@ export default function Refeicoes() {
   const meals = useLiveQuery(() => db.meals.where("date").equals(date).sortBy("hora"), [date]);
   const water = useLiveQuery(() => db.water.where("date").equals(date).toArray(), [date]);
   const combinados = useLiveQuery(getCombinadosAtivos, []);
+  const treinos = useLiveQuery(() => db.activities.where("date").equals(date).count(), [date]);
   const [open, setOpen] = useState<number | null>(null);
 
   const totais = somarRefeicoes(meals ?? []);
-  const saldo = combinados ? calcularSaldo(totais, combinados) : undefined;
+  const saldo = combinados ? calcularSaldo(totais, combinados, (treinos ?? 0) > 0) : undefined;
   const aguaMl = (water ?? []).filter(isAgua).reduce((s, w) => s + w.ml, 0);
   const cafes = (water ?? []).filter(isCafe).length;
 

@@ -22,5 +22,7 @@ export async function summarizeMessages(apiKey: string, anterior: string | undef
     .map((b) => b.text)
     .join("")
     .trim();
+  // Um resumo vazio apagaria as mensagens antigas do contexto sem deixar nada no lugar.
+  if (!text) throw new Error("Resumo vazio");
   return { text, usage: { inputTokens: res.usage.input_tokens, outputTokens: res.usage.output_tokens } };
 }

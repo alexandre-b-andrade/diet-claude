@@ -1,3 +1,4 @@
+import type { Plugin } from "vite";
 import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
@@ -15,6 +16,30 @@ function gitSha(): string {
 // GitHub Pages serve o app em /<repo>/. Em dev usamos a raiz.
 const base = process.env.VITE_BASE ?? "/";
 
+/**
+ * Política de segurança: a página só fala com a API da Anthropic e as duas bases de alimentos,
+ * e só executa scripts próprios. Protege a API key e os dados guardados no navegador.
+ */
+const CSP = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "media-src 'self' blob:",
+  "connect-src 'self' https://api.anthropic.com https://world.openfoodfacts.org https://api.nal.usda.gov",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+].join("; ");
+
+function csp(): Plugin {
+  return {
+    name: "csp",
+    apply: "build", // em dev o Vite injeta scripts inline
+    transformIndexHtml: () => [{ tag: "meta", attrs: { "http-equiv": "Content-Security-Policy", content: CSP }, injectTo: "head-prepend" }],
+  };
+}
+
 export default defineConfig({
   base,
   define: {
@@ -23,6 +48,7 @@ export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
+    csp(),
     VitePWA({
       registerType: "autoUpdate",
       includeAssets: ["icons/icon.svg", "icons/apple-touch-icon.png"],

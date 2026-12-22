@@ -39,7 +39,9 @@ async function toBase64(file: Blob): Promise<string> {
 
 /** Reduz a imagem para economizar tokens e converte para JPEG. */
 async function downscaleImage(file: File): Promise<{ data: string; mediaType: ImageMedia }> {
-  const bitmap = await createImageBitmap(file);
+  const bitmap = await createImageBitmap(file).catch(() => {
+    throw new Error(`Não foi possível abrir ${file.name}. Se for HEIC, envie como JPEG ou PNG.`);
+  });
   const scale = Math.min(1, MAX_IMAGE_SIDE / Math.max(bitmap.width, bitmap.height));
   const w = Math.round(bitmap.width * scale);
   const h = Math.round(bitmap.height * scale);

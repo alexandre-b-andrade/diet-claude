@@ -27,7 +27,7 @@ export default function ChatPage() {
     if (convId !== undefined) return;
     let cancelled = false;
     (async () => {
-      const last = await db.conversations.where("kind").equals("coach").last();
+      const last = (await db.conversations.where("kind").equals("coach").sortBy("updatedAt")).at(-1);
       const id = last?.id ?? (await createConversation("coach"));
       if (!cancelled) navigate(`/chat/${id}`, { replace: true });
     })();
@@ -65,7 +65,7 @@ export default function ChatPage() {
     const p = takePendingSend();
     if (p) void chat.send(p.text, p.attachments);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [convId, chat.ready, chat.messages === undefined]);
+  }, [convId, chat.ready, chat.messages === undefined, chat.streaming === null]);
 
   async function startNew() {
     const id = await createConversation("coach");
@@ -122,6 +122,9 @@ export default function ChatPage() {
         </div>
       )}
       <ChatView
+        key={convId ?? "novo"}
+        draftKey={`c${convId ?? "novo"}`}
+        onRetry={chat.retry}
         messages={chat.messages}
         streaming={chat.streaming}
         error={chat.error}

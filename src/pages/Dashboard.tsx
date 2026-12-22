@@ -141,9 +141,9 @@ export default function DashboardPage() {
                 )}
               </p>
               <div className="mt-3 grid grid-cols-3 gap-2 text-center text-xs">
-                <Macro label={t("today.carbs")} value={totais.carboG} min={combinados.carboMinG} max={combinados.carboMaxG} />
+                <Macro label={t("today.carbs")} value={totais.carboG} min={combinados.carboMinG + (saldo.diaDeTreino ? combinados.treinoAjusteCarboG : 0)} max={combinados.carboMaxG + (saldo.diaDeTreino ? combinados.treinoAjusteCarboG : 0)} />
                 <Macro label={t("today.fat")} value={totais.gorduraG} min={combinados.gorduraMinG} max={combinados.gorduraMaxG} />
-                <Macro label={t("today.fiber")} value={totais.fibraG} min={combinados.fibraG ?? 25} max={combinados.fibraG ?? 25} />
+                <Macro label={t("today.fiber")} value={totais.fibraG} min={combinados.fibraG ?? 25} />
               </div>
             </Card>
           )}
@@ -265,13 +265,14 @@ export default function DashboardPage() {
   );
 }
 
-function Macro({ label, value, min, max }: { label: string; value: number; min: number; max: number }) {
-  const ok = value >= min * 0.9 && value <= max * 1.1;
+function Macro({ label, value, min, max }: { label: string; value: number; min: number; max?: number }) {
+  // Só alerta ao passar do teto: abaixo do mínimo é o normal enquanto o dia não acabou.
+  const ok = max === undefined || value <= max * 1.1;
   return (
     <div className="rounded-xl bg-stone-50 p-2">
       <p className="text-stone-500">{label}</p>
       <p className={`text-sm font-semibold ${ok ? "text-stone-900" : "text-amber-700"}`}>{Math.round(value)} g</p>
-      <p className="text-[10px] text-stone-400">{min === max ? `meta ${min}` : `${min}–${max}`}</p>
+      <p className="text-[10px] text-stone-400">{max === undefined ? `meta ${min}` : `${min}–${max}`}</p>
     </div>
   );
 }
