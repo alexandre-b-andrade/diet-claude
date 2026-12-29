@@ -30,6 +30,7 @@ export const pt = {
   "today.nextProtein": "{prot} g de proteína",
   "today.and": " e ",
   "today.askIdea": "Pedir ideia",
+  "today.openReply": "Ver a resposta do coach",
   "today.carbs": "Carbo",
   "today.fat": "Gordura",
   "today.fiber": "Fibras",

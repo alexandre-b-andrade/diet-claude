@@ -21,7 +21,8 @@ import type {
   WeeklyReview,
 } from "./db";
 import { addDays, toDateKey } from "./dates";
-import { somarItens } from "./diary";
+import { CLASSIFICACAO_LABEL, somarItens } from "./diary";
+import { num } from "./format";
 import { chaveAlimento } from "./quick";
 import { estimateCostUsd } from "./pricing";
 import { inicioSemana, metricasEmTexto, metricasSemana } from "./weekly";
@@ -387,10 +388,11 @@ export function buildDemoBackup(hoje = new Date()): Backup {
   const conversations: Conversation[] = [];
   const messages: ChatMessage[] = [];
   let msgId = 1;
-  const addConv = (kind: Conversation["kind"], title: string, date: string, turns: { role: ChatMessage["role"]; content: string; hora: string; toolEvents?: ChatMessage["toolEvents"]; hidden?: boolean }[]) => {
+  const addConv = (kind: Conversation["kind"], title: string, date: string, turns: { role: ChatMessage["role"]; content: string; hora: string; em?: number; toolEvents?: ChatMessage["toolEvents"]; hidden?: boolean }[]) => {
+    const quando = (t: { hora: string; em?: number }) => t.em ?? ts(date, t.hora);
     const id = conversations.length + 1;
-    conversations.push({ id, kind, title, createdAt: ts(date, turns[0].hora), updatedAt: ts(date, turns[turns.length - 1].hora) });
-    for (const t of turns) messages.push({ id: msgId++, conversationId: id, role: t.role, content: t.content, createdAt: ts(date, t.hora), toolEvents: t.toolEvents, hidden: t.hidden });
+    conversations.push({ id, kind, title, createdAt: quando(turns[0]), updatedAt: quando(turns[turns.length - 1]) });
+    for (const t of turns) messages.push({ id: msgId++, conversationId: id, role: t.role, content: t.content, createdAt: quando(t), toolEvents: t.toolEvents, hidden: t.hidden });
   };
 
   addConv("onboarding", "Entrevista inicial", inicio, [
@@ -435,6 +437,32 @@ export function buildDemoBackup(hoje = new Date()): Backup {
     { role: "user", content: "Bioimpedância de hoje: 28,1% gordura, 50,7 massa magra, visceral 7, água 51,8%, TMB 1408.", hora: "08:05" },
     { role: "assistant", content: "Registrada. Comparação com as anteriores:\n\n| | Início | Mês 1 | Hoje |\n|---|---|---|---|\n| Gordura | 31,2% | 29,6% | **28,1%** |\n| Massa gorda | 23,3 kg | 21,3 kg | **19,8 kg** |\n| Massa magra | 51,3 kg | 50,9 kg | 50,7 kg |\n| Visceral | 8 | 7 | 7 |\n\nVocê perdeu 3,5 kg de gordura e só 0,6 kg de massa magra em 8 semanas: a proteína alta e a musculação estão fazendo o trabalho. Para proteger a massa magra na reta final, mantenha os 140 g de proteína e não aumente o déficit.", hora: "08:07", toolEvents: [{ name: "registrar_bioimpedancia", summary: "Bioimpedância registrada: 28,1% gordura" }] },
   ]);
+
+  // Refeições de hoje registradas na conversa: tocar nelas em Hoje abre a resposta.
+  const deHoje = meals.filter((m) => m.date === today && (m.refeicao === "Café da manhã" || m.refeicao === "Almoço"));
+  if (deHoje.length) {
+    addConv(
+      "coach",
+      "Refeições de hoje",
+      today,
+      deHoje.flatMap((m, i) => {
+        // Nunca no futuro: a conversa passaria à frente das que o usuário abrir agora.
+        const base = Math.min(ts(today, m.hora), Date.now() - (deHoje.length - i) * 10 * 60_000);
+        m.createdAt = base + 5 * 60_000;
+        const linhas = m.itens.map((i) => `| ${i.nome} | ${num(i.kcal)} | ${num(i.proteinaG)} |`).join("\n");
+        return [
+          { role: "user" as const, content: `${m.refeicao}: ${m.descricao}.`, hora: m.hora, em: base + 3 * 60_000 },
+          {
+            role: "assistant" as const,
+            content: `Registrado: **${num(m.kcal)} kcal, ${num(m.proteinaG)} g de proteína**.\n\n| Item | kcal | P (g) |\n|---|---|---|\n${linhas}\n\n${CLASSIFICACAO_LABEL[m.classificacao]}${m.motivo ? `: ${m.motivo}` : ""}.`,
+            hora: m.hora,
+            em: base + 6 * 60_000,
+            toolEvents: [{ name: "registrar_refeicao", summary: `Refeição registrada: ${m.refeicao} · ${num(m.kcal)} kcal, ${num(m.proteinaG)} g proteína` }],
+          },
+        ];
+      }),
+    );
+  }
 
   // Uso da API (estimativa)
   const usage: UsageRecord[] = [];

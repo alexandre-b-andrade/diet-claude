@@ -283,6 +283,8 @@ Configurações › Uso mostra a fração de tokens de entrada lidos do cache e 
 - **Teclado**: em aparelho de toque, Enter quebra linha e o envio é pelo botão; com teclado físico, Enter envia.
 - **Carregamento**: cada tela em um pacote separado. O pacote inicial caiu de cerca de 365 para 144 KB (gzip). As abas são adiantadas 1,5 s após abrir.
 
+- **Refeição › resposta do coach** (`src/lib/mealChat.ts`): tocar numa refeição em Hoje abre a resposta que a registrou. A ligação é pelo horário, então vale para o histórico e para backups mesclados. Refeições do registro rápido (`origem: "rapido"`) não têm link.
+
 ## 8. Riscos e cuidados
 - **Precisão nutricional**: estimativas por foto têm erro alto; o app deve mostrar faixas e pedir confirmação de porções.
 - **Saúde**: o coach não prescreve dietas restritivas severas, suplementos ou medicamentos; encaminha para profissional em sinais de alerta (perda de peso muito rápida, TCA, gestação, condições crônicas).

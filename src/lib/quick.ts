@@ -281,6 +281,6 @@ export function classificar(refeicaoKcal: number, consumidoKcal: number, metaKca
 
 export async function gravarRefeicao(m: Pick<Meal, "date" | "hora" | "refeicao" | "descricao" | "itens" | "classificacao" | "motivo">): Promise<Totais> {
   const t = somarItens(m.itens);
-  await db.meals.add({ ...m, ...t, createdAt: Date.now() });
+  await db.meals.add({ ...m, ...t, createdAt: Date.now(), origem: "rapido" });
   return t;
 }
