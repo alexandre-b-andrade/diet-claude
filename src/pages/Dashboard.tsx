@@ -19,6 +19,7 @@ const Trends = lazy(() => import("../components/Trends"));
 import { Card, PageHeader } from "../components/ui";
 import { db, getCombinadosAtivos, getCombinadosPendentes, getProfile, isAgua, isCafe } from "../lib/db";
 import { nowTime, todayKey } from "../lib/dates";
+import { conversasDasRefeicoes } from "../lib/mealChat";
 import { proximaRefeicao } from "../lib/nextMeal";
 import { queueSend } from "../lib/pendingSend";
 import { CLASSIFICACAO_LABEL, calcularSaldo, somarRefeicoes } from "../lib/diary";
@@ -55,6 +56,7 @@ export default function DashboardPage() {
   const combinados = useLiveQuery(getCombinadosAtivos, []);
   const pendente = useLiveQuery(getCombinadosPendentes, []);
   const meals = useLiveQuery(() => db.meals.where("date").equals(hoje).sortBy("hora"), [hoje]);
+  const conversas = useLiveQuery(async () => conversasDasRefeicoes(await db.meals.where("date").equals(hoje).toArray()), [hoje]);
   const water = useLiveQuery(() => db.water.where("date").equals(hoje).toArray(), [hoje]);
   const treinos = useLiveQuery(() => db.activities.where("date").equals(hoje).toArray(), [hoje]);
 
@@ -189,23 +191,37 @@ export default function DashboardPage() {
               </p>
             ) : (
               <ul className="divide-y divide-stone-100">
-                {meals.map((m) => (
-                  <li key={m.id} className="flex items-start justify-between gap-3 py-2 text-sm">
-                    <div className="min-w-0">
-                      <p className="font-medium">
-                        <span className="text-stone-500">{m.hora}</span> {m.refeicao}
-                      </p>
-                      <p className="truncate text-stone-600">{m.descricao}</p>
-                    </div>
-                    <div className="shrink-0 text-right">
-                      <p className="font-medium">{num(m.kcal)} kcal</p>
-                      <p className="text-xs text-stone-500">P {num(m.proteinaG)} g</p>
-                      <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-xs ${CLASS_STYLE[m.classificacao]}`}>
-                        {CLASSIFICACAO_LABEL[m.classificacao]}
-                      </span>
-                    </div>
-                  </li>
-                ))}
+                {meals.map((m) => {
+                  const conversa = conversas?.get(m.id!);
+                  const linha = (
+                    <>
+                      <div className="min-w-0">
+                        <p className="font-medium">
+                          <span className="text-stone-500">{m.hora}</span> {m.refeicao}
+                          {conversa && <MessageCircle size={14} className="ml-1.5 inline align-[-2px] text-brand-700" aria-hidden="true" />}
+                        </p>
+                        <p className="truncate text-stone-600">{m.descricao}</p>
+                      </div>
+                      <div className="shrink-0 text-right">
+                        <p className="font-medium">{num(m.kcal)} kcal</p>
+                        <p className="text-xs text-stone-500">P {num(m.proteinaG)} g</p>
+                        <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-xs ${CLASS_STYLE[m.classificacao]}`}>{CLASSIFICACAO_LABEL[m.classificacao]}</span>
+                      </div>
+                    </>
+                  );
+                  // Só abre a conversa quando a refeição foi registrada pelo coach.
+                  return (
+                    <li key={m.id} className="text-sm">
+                      {conversa ? (
+                        <Link to={conversa} title={t("today.openReply")} className="flex items-start justify-between gap-3 py-2 active:bg-stone-50">
+                          {linha}
+                        </Link>
+                      ) : (
+                        <div className="flex items-start justify-between gap-3 py-2">{linha}</div>
+                      )}
+                    </li>
+                  );
+                })}
               </ul>
             )}
             {combinados && combinados.refeicoes.length > 0 && (

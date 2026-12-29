@@ -187,6 +187,8 @@ export interface Meal {
   classificacao: Classificacao;
   motivo?: string;
   createdAt: number;
+  /** Preenchido quando a refeição não veio de uma conversa com o coach. */
+  origem?: "rapido";
 }
 
 export interface WaterEntry {

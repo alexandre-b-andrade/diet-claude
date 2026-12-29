@@ -29,6 +29,7 @@ export const en: Partial<Record<keyof typeof pt, string>> = {
   "today.nextProtein": "{prot} g of protein",
   "today.and": " and ",
   "today.askIdea": "Get an idea",
+  "today.openReply": "See the coach's reply",
   "today.carbs": "Carbs",
   "today.fat": "Fat",
   "today.fiber": "Fiber",

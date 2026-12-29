@@ -154,7 +154,10 @@ export default function ChatView({ messages, streaming, error, onSend, onStop, o
   useEffect(() => {
     if (!highlightId || !loaded) return;
     stick.current = false;
-    listRef.current?.querySelector<HTMLElement>(`[data-mid="${highlightId}"]`)?.scrollIntoView({ block: "center", behavior: "smooth" });
+    const lista = listRef.current;
+    const alvo = lista?.querySelector<HTMLElement>(`[data-mid="${highlightId}"]`);
+    // Resposta maior que a tela: mostra o começo dela, e não o meio.
+    if (lista && alvo) alvo.scrollIntoView({ block: alvo.offsetHeight > lista.clientHeight * 0.9 ? "start" : "center", behavior: "smooth" });
   }, [highlightId, loaded]);
   useEffect(() => {
     if (stick.current && !searchTerm) bottomRef.current?.scrollIntoView();

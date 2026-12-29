@@ -2,10 +2,11 @@ import { num } from "../../lib/format";
 import { useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { Link, useSearchParams } from "react-router-dom";
-import { ChevronLeft, ChevronRight, Repeat, Star, Trash2, Zap } from "lucide-react";
+import { ChevronLeft, ChevronRight, MessageCircle, Repeat, Star, Trash2, Zap } from "lucide-react";
 import { Card } from "../../components/ui";
 import { db, getCombinadosAtivos, isAgua, isCafe, type Meal } from "../../lib/db";
 import { addDays, formatDateKey, todayKey } from "../../lib/dates";
+import { conversasDasRefeicoes } from "../../lib/mealChat";
 import { favoritar } from "../../lib/quick";
 import { CLASSIFICACAO_LABEL, calcularSaldo, somarRefeicoes } from "../../lib/diary";
 
@@ -23,6 +24,7 @@ export default function Refeicoes() {
   });
   const [favMsg, setFavMsg] = useState<{ id: number; texto: string } | null>(null);
   const meals = useLiveQuery(() => db.meals.where("date").equals(date).sortBy("hora"), [date]);
+  const conversas = useLiveQuery(async () => conversasDasRefeicoes(await db.meals.where("date").equals(date).toArray()), [date]);
   const water = useLiveQuery(() => db.water.where("date").equals(date).toArray(), [date]);
   const combinados = useLiveQuery(getCombinadosAtivos, []);
   const treinos = useLiveQuery(() => db.activities.where("date").equals(date).count(), [date]);
@@ -154,6 +156,11 @@ export default function Refeicoes() {
                       ))}
                     </tbody>
                   </table>
+                  {conversas?.get(m.id!) && (
+                    <Link to={conversas.get(m.id!)!} className="mt-3 flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-brand-50 text-xs font-medium text-brand-800">
+                      <MessageCircle size={14} /> Ver a resposta do coach
+                    </Link>
+                  )}
                   <div className="mt-3 grid grid-cols-2 gap-2">
                     <Link to={`/rapido?repetir=${m.id}`} className="flex items-center justify-center gap-1.5 min-h-11 rounded-xl bg-stone-100 text-xs font-medium">
                       <Repeat size={14} /> Repetir hoje
