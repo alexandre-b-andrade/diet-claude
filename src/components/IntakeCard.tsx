@@ -21,9 +21,11 @@ interface Props {
   color: string; // classes tailwind da barra
   accent: string; // classes dos botões rápidos
   summary: string;
+  /** Dia já encerrado: mostra o total, sem botões. */
+  readOnly?: boolean;
 }
 
-export default function IntakeCard({ title, icon, entries, value, goal, unit, limit = false, quick, tipo, date, color, accent, summary }: Props) {
+export default function IntakeCard({ title, icon, entries, value, goal, unit, limit = false, quick, tipo, date, color, accent, summary, readOnly = false }: Props) {
   const [open, setOpen] = useState(false);
   const { t } = useT();
   const over = limit && value > goal;
@@ -53,14 +55,16 @@ export default function IntakeCard({ title, icon, entries, value, goal, unit, li
         <div className={`h-full ${over ? "bg-amber-500" : color}`} style={{ width: `${pct}%` }} />
       </div>
       {/* Sempre lado a lado, em colunas iguais. */}
-      <div className="mt-3 grid grid-cols-3 gap-2">
-        {quick.map((q) => (
-          <button key={q.label} onClick={() => add(q.ml)} className={`min-h-11 rounded-full px-1 text-xs font-medium ${accent}`}>
-            {q.label}
-          </button>
-        ))}
-      </div>
-      {entries.length > 0 && (
+      {!readOnly && (
+        <div className="mt-3 grid grid-cols-3 gap-2">
+          {quick.map((q) => (
+            <button key={q.label} onClick={() => add(q.ml)} className={`min-h-11 rounded-full px-1 text-xs font-medium ${accent}`}>
+              {q.label}
+            </button>
+          ))}
+        </div>
+      )}
+      {!readOnly && entries.length > 0 && (
         <div className="mt-1 flex items-center justify-between text-xs">
           <button onClick={undo} className="flex min-h-11 items-center gap-1 text-stone-600 hover:text-stone-900">
             <Undo2 size={12} /> {t("intake.undo")}
@@ -70,7 +74,7 @@ export default function IntakeCard({ title, icon, entries, value, goal, unit, li
           </button>
         </div>
       )}
-      {open && (
+      {!readOnly && open && (
         <ul className="divide-y divide-stone-100 text-xs">
           {[...entries]
             .sort((a, b) => b.createdAt - a.createdAt)

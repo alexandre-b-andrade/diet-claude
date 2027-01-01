@@ -59,7 +59,7 @@ export function Card({ title, children, className = "" }: { title?: string; chil
   );
 }
 
-export function PageHeader({ title, action }: { title: string; action?: ReactNode }) {
+export function PageHeader({ title, action }: { title: ReactNode; action?: ReactNode }) {
   return (
     <header className="flex items-center justify-between border-b border-stone-200 bg-white px-4 py-3">
       <h1 className="text-lg font-semibold">{title}</h1>
