@@ -4,7 +4,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { Link, useSearchParams } from "react-router-dom";
 import { ChevronLeft, ChevronRight, MessageCircle, Repeat, Star, Trash2, Zap } from "lucide-react";
 import { Card } from "../../components/ui";
-import { db, getCombinadosAtivos, isAgua, isCafe, type Meal } from "../../lib/db";
+import { db, getCombinadosDoDia, isAgua, isCafe, type Meal } from "../../lib/db";
 import { addDays, formatDateKey, todayKey } from "../../lib/dates";
 import { conversasDasRefeicoes } from "../../lib/mealChat";
 import { favoritar } from "../../lib/quick";
@@ -26,7 +26,7 @@ export default function Refeicoes() {
   const meals = useLiveQuery(() => db.meals.where("date").equals(date).sortBy("hora"), [date]);
   const conversas = useLiveQuery(async () => conversasDasRefeicoes(await db.meals.where("date").equals(date).toArray()), [date]);
   const water = useLiveQuery(() => db.water.where("date").equals(date).toArray(), [date]);
-  const combinados = useLiveQuery(getCombinadosAtivos, []);
+  const combinados = useLiveQuery(() => getCombinadosDoDia(date), [date]);
   const treinos = useLiveQuery(() => db.activities.where("date").equals(date).count(), [date]);
   const daily = useLiveQuery(() => db.daily.get(date), [date]);
   const [open, setOpen] = useState<number | null>(null);

@@ -285,6 +285,8 @@ Configurações › Uso mostra a fração de tokens de entrada lidos do cache e 
 
 - **Refeição › resposta do coach** (`src/lib/mealChat.ts`): tocar numa refeição em Hoje abre a resposta que a registrou. A ligação é pelo horário, então vale para o histórico e para backups mesclados. Refeições do registro rápido (`origem: "rapido"`) não têm link.
 
+- **Dias anteriores em Hoje**: tocar no título abre o calendário (`DayPicker`, com ponto nos dias com refeições); arrastar o saldo do dia muda de dia (`SwipeDays`: direita = anterior). O dia fica no endereço (`/hoje?d=AAAA-MM-DD`). Dias passados são só leitura e comparam com os Combinados que valiam na data (`getCombinadosDoDia`), também no diário.
+
 ## 8. Riscos e cuidados
 - **Precisão nutricional**: estimativas por foto têm erro alto; o app deve mostrar faixas e pedir confirmação de porções.
 - **Saúde**: o coach não prescreve dietas restritivas severas, suplementos ou medicamentos; encaminha para profissional em sinais de alerta (perda de peso muito rápida, TCA, gestação, condições crônicas).

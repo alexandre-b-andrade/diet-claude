@@ -1,4 +1,5 @@
 import Dexie, { type EntityTable } from "dexie";
+import { toDateKey, todayKey } from "./dates";
 
 export interface Conversation {
   id?: number;
@@ -476,6 +477,13 @@ export async function getCombinadosAtivos(): Promise<Combinados | undefined> {
   const aprovado = await db.combinados.where("status").equals("aprovado").last();
   if (aprovado) return aprovado;
   return db.combinados.where("status").equals("proposto").last();
+}
+
+/** Combinados que valiam num dia: a última versão aprovada até ele. Antes da primeira, vale a primeira. */
+export async function getCombinadosDoDia(date: string): Promise<Combinados | undefined> {
+  if (date >= todayKey()) return getCombinadosAtivos();
+  const aprovados = (await db.combinados.toArray()).filter((c) => c.aprovadoEm).sort((a, b) => a.aprovadoEm! - b.aprovadoEm!);
+  return aprovados.filter((c) => toDateKey(new Date(c.aprovadoEm!)) <= date).at(-1) ?? aprovados[0] ?? getCombinadosAtivos();
 }
 
 /** Proposta do coach ainda não aprovada, se houver. */

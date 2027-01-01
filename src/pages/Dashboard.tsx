@@ -1,14 +1,16 @@
 import { num } from "../lib/format";
-import { Suspense, lazy } from "react";
+import { Suspense, lazy, useCallback, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { Link, useNavigate } from "react-router-dom";
-import { Coffee, Droplets, MessageCircle, Zap } from "lucide-react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { ChevronDown, Coffee, Droplets, MessageCircle, Zap } from "lucide-react";
+import DayPicker from "../components/DayPicker";
 import GastoCard from "../components/GastoCard";
 import IntakeCard from "../components/IntakeCard";
 import InstallCard from "../components/InstallCard";
 import Insights from "../components/Insights";
 import RemindersCard from "../components/RemindersCard";
 import Ring from "../components/Ring";
+import SwipeDays from "../components/SwipeDays";
 import WeeklyReviewCard from "../components/WeeklyReviewCard";
 import { useReminders } from "../hooks/useReminders";
 import { useSettings } from "../lib/settings";
@@ -17,8 +19,8 @@ import { useT } from "../i18n";
 import { isDemoActive } from "../lib/snapshot";
 const Trends = lazy(() => import("../components/Trends"));
 import { Card, PageHeader } from "../components/ui";
-import { db, getCombinadosAtivos, getCombinadosPendentes, getProfile, isAgua, isCafe } from "../lib/db";
-import { nowTime, todayKey } from "../lib/dates";
+import { db, getCombinadosDoDia, getCombinadosPendentes, getProfile, isAgua, isCafe } from "../lib/db";
+import { addDays, diaValido, fromDateKey, nowTime, todayKey } from "../lib/dates";
 import { conversasDasRefeicoes } from "../lib/mealChat";
 import { proximaRefeicao } from "../lib/nextMeal";
 import { queueSend } from "../lib/pendingSend";
@@ -45,24 +47,34 @@ function startOfMonth() {
 
 export default function DashboardPage() {
   const hoje = todayKey();
+  // O dia fica no endereço: voltar de uma conversa cai no mesmo dia, e a aba Hoje volta para hoje.
+  const [params, setParams] = useSearchParams();
+  const dia = diaValido(params.get("d"), hoje);
+  const ehHoje = dia === hoje;
+  const [calendario, setCalendario] = useState(false);
+  const fecharCalendario = useCallback(() => setCalendario(false), []);
+  const irPara = (d: string) => {
+    setCalendario(false);
+    setParams(d >= hoje ? {} : { d }, { replace: true });
+  };
   const { settings } = useSettings();
-  const { t } = useT();
+  const { t, lang } = useT();
   const navigate = useNavigate();
   const { due, done, snooze } = useReminders();
   const monthUsage = useLiveQuery(() => db.usage.where("createdAt").aboveOrEqual(startOfMonth()).toArray(), []);
   const gastoMes = (monthUsage ?? []).reduce((s, u) => s + u.costUsd, 0);
   const budget = settings.monthlyBudgetUsd;
   const profile = useLiveQuery(getProfile, []);
-  const combinados = useLiveQuery(getCombinadosAtivos, []);
+  const combinados = useLiveQuery(() => getCombinadosDoDia(dia), [dia]);
   const pendente = useLiveQuery(getCombinadosPendentes, []);
-  const meals = useLiveQuery(() => db.meals.where("date").equals(hoje).sortBy("hora"), [hoje]);
-  const conversas = useLiveQuery(async () => conversasDasRefeicoes(await db.meals.where("date").equals(hoje).toArray()), [hoje]);
-  const water = useLiveQuery(() => db.water.where("date").equals(hoje).toArray(), [hoje]);
-  const treinos = useLiveQuery(() => db.activities.where("date").equals(hoje).toArray(), [hoje]);
+  const meals = useLiveQuery(() => db.meals.where("date").equals(dia).sortBy("hora"), [dia]);
+  const conversas = useLiveQuery(async () => conversasDasRefeicoes(await db.meals.where("date").equals(dia).toArray()), [dia]);
+  const water = useLiveQuery(() => db.water.where("date").equals(dia).toArray(), [dia]);
+  const treinos = useLiveQuery(() => db.activities.where("date").equals(dia).toArray(), [dia]);
 
   const totais = somarRefeicoes(meals ?? []);
   const saldo = combinados ? calcularSaldo(totais, combinados, (treinos?.length ?? 0) > 0) : undefined;
-  const proxima = combinados && saldo && meals ? proximaRefeicao(combinados.refeicoes, meals, nowTime(), { kcal: saldo.restanteKcal, proteinaG: saldo.restanteProteinaG }) : undefined;
+  const proxima = ehHoje && combinados && saldo && meals ? proximaRefeicao(combinados.refeicoes, meals, nowTime(), { kcal: saldo.restanteKcal, proteinaG: saldo.restanteProteinaG }) : undefined;
   const aguaEntries = (water ?? []).filter(isAgua);
   const cafeEntries = (water ?? []).filter(isCafe);
   const aguaMl = aguaEntries.reduce((s, w) => s + w.ml, 0);
@@ -73,8 +85,17 @@ export default function DashboardPage() {
   return (
     <div className="flex h-full flex-col">
       <PageHeader
-        title={t("today.title")}
-        action={
+        title={
+            <button type="button" onClick={() => setCalendario((v) => !v)} aria-expanded={calendario} aria-haspopup="dialog" title={t("today.pickDay")} className="flex items-center gap-1">
+              <span className="inline-block first-letter:uppercase">{ehHoje ? t("today.title") : fromDateKey(dia).toLocaleDateString(lang === "en" ? "en-US" : "pt-BR", { weekday: "short", day: "numeric", month: "short" })}</span>
+              <ChevronDown size={18} className={`text-stone-500 transition-transform ${calendario ? "rotate-180" : ""}`} aria-hidden="true" />
+            </button>
+        }
+        action={!ehHoje ? (
+          <button type="button" onClick={() => irPara(hoje)} className="rounded-full bg-brand-700 px-3 py-2 text-xs font-medium text-white">
+            {t("today.backToToday")}
+          </button>
+        ) : (
           <div className="flex gap-2">
             <Link to="/rapido" className="flex items-center gap-1 rounded-full bg-brand-50 px-3 py-2 text-xs font-medium text-brand-800">
               <Zap size={14} /> {t("today.quick")}
@@ -83,8 +104,13 @@ export default function DashboardPage() {
               <MessageCircle size={14} /> {t("today.log")}
             </Link>
           </div>
-        }
+        )}
       />
+      {calendario && (
+        <div className="relative">
+          <DayPicker value={dia} onPick={irPara} onClose={fecharCalendario} />
+        </div>
+      )}
       <div className="flex-1 overflow-y-auto px-4 py-4">
         <div className="mx-auto max-w-2xl space-y-4">
           {isDemoActive() && (
@@ -97,9 +123,9 @@ export default function DashboardPage() {
               </p>
             </Card>
           )}
-          <InstallCard dismissible />
-          <RemindersCard due={due} onDone={done} onSnooze={snooze} />
-          {budget > 0 && gastoMes >= budget * 0.8 && (
+          {ehHoje && <InstallCard dismissible />}
+          {ehHoje && <RemindersCard due={due} onDone={done} onSnooze={snooze} />}
+          {ehHoje && budget > 0 && gastoMes >= budget * 0.8 && (
             <Card className={gastoMes >= budget ? "border-red-200 bg-red-50" : "border-amber-200 bg-amber-50"}>
               <p className="text-sm">
                 {t("today.budget", { spent: formatUsd(gastoMes), budget: formatUsd(budget) })}
@@ -110,7 +136,7 @@ export default function DashboardPage() {
               </p>
             </Card>
           )}
-          {onboardingPending && (
+          {ehHoje && onboardingPending && (
             <Card className="border-brand-200 bg-brand-50">
               <p className="text-sm font-medium text-stone-800">
                 {combinados ? t("today.agreementsReady") : t("today.startInterview")}
@@ -127,7 +153,7 @@ export default function DashboardPage() {
             </Card>
           )}
 
-          {!onboardingPending && pendente && pendente.id !== combinados?.id && (
+          {ehHoje && !onboardingPending && pendente && pendente.id !== combinados?.id && (
             <Card className="border-amber-200 bg-amber-50">
               <p className="text-sm font-medium text-stone-800">{t("today.pendingProposal", { v: pendente.versao })}</p>
               <p className="mt-1 text-sm text-stone-600">{t("today.pendingProposalHint", { kcal: pendente.metaKcal, prot: pendente.metaProteinaG, cur: combinados?.versao ?? "" })}</p>
@@ -138,18 +164,26 @@ export default function DashboardPage() {
           )}
 
           {combinados && saldo && (
+            <SwipeDays onPrev={() => irPara(addDays(dia, -1))} onNext={ehHoje ? undefined : () => irPara(addDays(dia, 1))}>
             <Card title={`${t("today.balance")} · Combinados v${combinados.versao}${saldo.diaDeTreino ? ` · ${t("today.trainingDay")}` : ""}`}>
               <div className="flex justify-around">
                 <Ring value={saldo.consumidoKcal} max={saldo.metaKcal} label={t("today.calories")} unit="kcal" ofLabel={t("today.of")} />
                 <Ring value={saldo.consumidoProteinaG} max={saldo.metaProteinaG} label={t("today.protein")} unit="g" color="var(--color-sky-600)" ofLabel={t("today.of")} />
               </div>
               <p className="mt-3 text-center text-sm text-stone-700">
-                {saldo.restanteKcal >= 0 ? (
+                {!ehHoje && !meals?.length ? (
+                  t("today.noMealsDay")
+                ) : !ehHoje && saldo.restanteKcal >= 0 ? (
+                  <>
+                    <strong>{t("today.closedUnder", { kcal: saldo.restanteKcal })}</strong>
+                    {saldo.restanteProteinaG > 0 ? t("today.closedProtein", { prot: saldo.restanteProteinaG }) : t("today.closedProteinOk")}
+                  </>
+                ) : saldo.restanteKcal >= 0 ? (
                   <strong className="font-medium">{t("today.remaining", { kcal: saldo.restanteKcal, prot: saldo.restanteProteinaG })}</strong>
                 ) : (
                   <>
                     <strong>{t("today.over", { kcal: -saldo.restanteKcal })}</strong>
-                    {saldo.restanteProteinaG > 0 ? t("today.overProtein", { prot: saldo.restanteProteinaG }) : "."}
+                    {saldo.restanteProteinaG > 0 ? t(ehHoje ? "today.overProtein" : "today.closedProtein", { prot: saldo.restanteProteinaG }) : "."}
                   </>
                 )}
               </p>
@@ -182,12 +216,13 @@ export default function DashboardPage() {
                 </div>
               )}
             </Card>
+            </SwipeDays>
           )}
 
-          <Card title={t("today.meals")}>
+          <Card title={t(ehHoje ? "today.meals" : "today.mealsOfDay")}>
             {!meals?.length ? (
               <p className="text-sm text-stone-500">
-                {t("today.noMeals")}
+                {t(ehHoje ? "today.noMeals" : "today.noMealsDay")}
               </p>
             ) : (
               <ul className="divide-y divide-stone-100">
@@ -229,7 +264,7 @@ export default function DashboardPage() {
                 {t("today.agreed")}: {combinados.refeicoes.map((r) => `${r.nome} ${r.horario}`).join(" · ")}
               </p>
             )}
-            <Link to="/registros" className="mt-2 inline-block text-sm font-medium text-brand-700 underline">
+            <Link to={ehHoje ? "/registros" : `/registros/refeicoes?date=${dia}`} className="mt-2 inline-block text-sm font-medium text-brand-700 underline">
               {t("today.fullDiary")}
             </Link>
           </Card>
@@ -243,7 +278,8 @@ export default function DashboardPage() {
             unit="ml"
             quick={[200, 300, 500].map((ml) => ({ label: `+${ml}`, ml }))}
             tipo="agua"
-            date={hoje}
+            date={dia}
+            readOnly={!ehHoje}
             color="bg-sky-500"
             accent="bg-sky-50 text-sky-700 hover:bg-sky-100"
             summary={`${num(aguaMl)} ml`}
@@ -263,21 +299,24 @@ export default function DashboardPage() {
               { label: "Caneca 250", ml: 250 },
             ]}
             tipo="cafe"
-            date={hoje}
+            date={dia}
+            readOnly={!ehHoje}
             color="bg-amber-600"
             accent="bg-amber-50 text-amber-800 hover:bg-amber-100"
             summary={cafeEntries.length === 1 ? t("today.coffeeCup") : t("today.coffeeCups", { n: cafeEntries.length })}
           />
 
-          {!onboardingPending && <Insights />}
-          {!onboardingPending && <GastoCard />}
-          {!onboardingPending && <WeeklyReviewCard />}
+          {ehHoje && !onboardingPending && <Insights />}
+          {ehHoje && !onboardingPending && <GastoCard />}
+          {ehHoje && !onboardingPending && <WeeklyReviewCard />}
 
-          <Suspense fallback={<Card title="Tendências"><p className="text-sm text-stone-500">Carregando…</p></Card>}>
-            <Trends />
-          </Suspense>
+          {ehHoje && (
+            <Suspense fallback={<Card title="Tendências"><p className="text-sm text-stone-500">Carregando…</p></Card>}>
+              <Trends />
+            </Suspense>
+          )}
 
-          {profile && (profile.pesoAtualKg || profile.objetivo) && (
+          {ehHoje && profile && (profile.pesoAtualKg || profile.objetivo) && (
             <Card title={t("today.profile")}>
               <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
                 {profile.objetivo && (
